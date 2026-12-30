@@ -157,6 +157,13 @@ export function createProgressStore(storage = globalThis.localStorage) {
       return status;
     },
 
+    remove(id) {
+      if (!records.delete(id)) return false;
+      revision += 1;
+      scheduleFlush();
+      return true;
+    },
+
     get persistent() {
       return persistent;
     },

@@ -510,8 +510,37 @@ h1 {
         margin-bottom: var(--space-2);
     }
 
+    .meta-row {
+        display: grid;
+        grid-template-columns: repeat(4, auto);
+        justify-content: center;
+        gap: var(--space-2);
+    }
+
+    .meta {
+        grid-column: 1 / -1;
+    }
+
+    .meta-row .ghost-btn {
+        padding: 0 var(--space-2);
+        font-size: 0.8rem;
+    }
+
+    .level-picker {
+        gap: var(--space-1);
+        font-size: 0.8rem;
+    }
+
+    .level-picker span {
+        display: none;
+    }
+
+    .level-picker select {
+        padding: 0 var(--space-2);
+    }
+
     .card {
-        height: min(58vh, calc(100vh - 320px));
+        height: min(58vh, calc(100vh - 280px));
     }
 
     .foot {

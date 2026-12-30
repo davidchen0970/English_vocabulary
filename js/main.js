@@ -28,6 +28,7 @@ function countCards(decks) {
 
 async function main() {
   ui.setReady(false);
+  ui.setUndoReady(false);
   reviewList.setReady(false);
   progressTools.setReady(false);
   let shownPercent = 0;
@@ -71,20 +72,31 @@ async function main() {
   const refreshPoolCount = () => reviewList.setPoolCount(reviewer.pool().length);
   refreshPoolCount();
 
+  let lastRating = null;
+  const clearUndo = () => {
+    lastRating = null;
+    ui.setUndoReady(false);
+  };
+
   ui.onDraw(() => {
     const question = reviewer.next(ui.selectedLevel());
     if (!question) {
       ui.showMessage(COPY.empty, Status.NONE);
       return;
     }
+    clearUndo();
     ui.render(question);
     ui.markDrawUsed();
   });
 
   ui.onReview(() => {
     const question = reviewer.nextReview();
-    if (question) ui.render(question);
-    else ui.showMessage(COPY.noReview, Status.NONE);
+    if (!question) {
+      ui.showMessage(COPY.noReview, Status.NONE);
+      return;
+    }
+    clearUndo();
+    ui.render(question);
   });
 
   ui.onSpeak(() => {
@@ -102,7 +114,9 @@ async function main() {
   reviewList.bindOpen(() => reviewList.open(reviewer.pool()));
   reviewList.onSelect((id) => {
     const question = reviewer.pick(id);
-    if (question) ui.render(question);
+    if (!question) return;
+    clearUndo();
+    ui.render(question);
   });
 
   progressTools.bindOpen(() => progressTools.open(progress.answered, total));
@@ -124,6 +138,7 @@ async function main() {
         Object.entries(entries).filter(([id]) => cardIds.has(id)),
       );
       const count = progress.replaceAll(known);
+      clearUndo();
       ui.setPractised(progress.answered, total);
       if (reviewer.current) ui.paint(reviewer.currentStatus());
       refreshPoolCount();
@@ -136,6 +151,7 @@ async function main() {
   });
   progressTools.onClear(() => {
     progress.clear();
+    clearUndo();
     ui.setPractised(progress.answered, total);
     if (reviewer.current) ui.paint(reviewer.currentStatus());
     refreshPoolCount();
@@ -144,12 +160,28 @@ async function main() {
   });
 
   ui.onRate((status) => {
+    if (!reviewer.current) return;
+    const id = reviewer.current.id;
+    const previousStored = progress.get(id);
+    const previousStatus = reviewer.currentStatus();
     const applied = reviewer.rate(status);
-    if (applied) {
-      ui.paint(applied);
-      ui.setPractised(progress.answered, total);
-      refreshPoolCount();
-    }
+    if (!applied) return;
+    lastRating = { id, previousStored, previousStatus };
+    ui.setUndoReady(true);
+    ui.paint(applied);
+    ui.setPractised(progress.answered, total);
+    refreshPoolCount();
+  });
+
+  ui.onUndo(() => {
+    if (!lastRating) return;
+    const { id, previousStored, previousStatus } = lastRating;
+    if (previousStored == null) progress.remove(id);
+    else progress.set(id, previousStored);
+    if (reviewer.current?.id === id) ui.paint(previousStatus);
+    clearUndo();
+    ui.setPractised(progress.answered, total);
+    refreshPoolCount();
   });
 
   ui.setReady(true);

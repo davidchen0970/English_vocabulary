@@ -456,6 +456,7 @@ function makeFakeDom() {
     review: fakeElement('review'),
     level: fakeElement('level'),
     meta: fakeElement('meta'),
+    undo: fakeElement('undo'),
     'level-picker': fakeElement('level-picker'),
     'review-open': fakeElement('review-open'),
     'review-dialog': fakeElement('review-dialog'),
@@ -480,12 +481,30 @@ function makeFakeDom() {
     element.dataset.status = status;
     return element;
   });
+  const listeners = {};
   return {
     els,
     ratings,
     getElementById: (id) => els[id] ?? null,
     createElement: (tag) => fakeElement(tag),
     querySelectorAll: (selector) => (selector === '[data-status]' ? ratings : []),
+    querySelector: () => null,
+    addEventListener(type, handler) {
+      (listeners[type] ??= []).push(handler);
+    },
+    pressKey(key, extra = {}) {
+      const event = {
+        key,
+        target: null,
+        defaultPrevented: false,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        ...extra,
+      };
+      (listeners.keydown ?? []).forEach((handler) => handler(event));
+      return event;
+    },
   };
 }
 
@@ -667,6 +686,41 @@ test('the three rating buttons deliver their status when clicked', () => {
   dom.ratings.forEach((button) => button.click());
 
   assert.deepEqual(seen, ['forgot', 'mixed', 'known']);
+});
+
+test('keys 1, 2, and 3 rate, ignoring inputs, modifiers, and open dialogs', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  const seen = [];
+  ui.onRate((status) => seen.push(status));
+
+  dom.pressKey('1');
+  dom.pressKey('2');
+  dom.pressKey('3');
+  dom.pressKey('1', { target: { closest: () => ({}) } });
+  dom.pressKey('2', { ctrlKey: true });
+  dom.querySelector = (selector) => (selector === 'dialog[open]' ? {} : null);
+  dom.pressKey('3');
+  dom.querySelector = () => null;
+  dom.pressKey('4');
+
+  assert.deepEqual(seen, ['forgot', 'mixed', 'known']);
+});
+
+test('the undo button reports clicks and follows setUndoReady', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  let clicks = 0;
+  ui.onUndo(() => {
+    clicks += 1;
+  });
+
+  ui.setUndoReady(false);
+  assert.equal(dom.els.undo.disabled, true);
+  ui.setUndoReady(true);
+  assert.equal(dom.els.undo.disabled, false);
+  dom.els.undo.click();
+  assert.equal(clicks, 1);
 });
 
 test('onReview fires when the review button is clicked', () => {
@@ -875,8 +929,14 @@ test('the progress store bumps its revision on every change', () => {
   store.replaceAll({ '1級|b|乙': Status.MIXED });
   const afterReplace = store.revision;
   assert.ok(afterReplace > afterSet);
+  store.remove('1級|b|乙');
+  const afterRemove = store.revision;
+  assert.ok(afterRemove > afterReplace);
+  assert.equal(store.get('1級|b|乙'), null);
+  assert.equal(store.remove('1級|b|乙'), false);
+  assert.equal(store.revision, afterRemove, 'a missing id must not bump the revision');
   store.clear();
-  assert.ok(store.revision > afterReplace);
+  assert.ok(store.revision > afterRemove);
 });
 
 test('the reviewer caches its pool until the progress revision moves', () => {

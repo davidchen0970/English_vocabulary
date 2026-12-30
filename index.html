@@ -14,9 +14,10 @@
         <h1>英文單字小幫手</h1>
         <div class="meta-row">
             <p class="meta" id="meta"></p>
+            <button type="button" class="ghost-btn" id="undo" disabled>復原</button>
             <label class="level-picker">
                 <span>出題等級</span>
-                <select class="select-control" id="level-picker" disabled></select>
+                <select class="select-control" id="level-picker" aria-label="出題等級" disabled></select>
             </label>
             <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
             <button type="button" class="ghost-btn" id="progress-open" disabled>進度</button>
@@ -38,7 +39,7 @@
         <button type="button" class="btn btn--review" id="review" disabled>複習</button>
         <button type="button" class="btn btn--draw" id="draw" disabled>隨機選一個</button>
     </div>
-    <footer class="foot">點卡片或按 <kbd>Space</kbd> 看中文解釋</footer>
+    <footer class="foot">點卡片或按 <kbd>Space</kbd> 看中文解釋，按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 評分</footer>
     <dialog class="sheet-dialog" id="review-dialog" aria-labelledby="review-title">
         <div class="sheet-dialog__head">
             <div class="sheet-dialog__title">

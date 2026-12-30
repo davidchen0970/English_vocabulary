@@ -797,6 +797,37 @@ await check('the level picker restricts draws to the chosen level', async () => 
   await page.select('#level-picker', '');
 });
 
+await check('keyboard 1/2/3 rates and undo restores the last answer', async () => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+  await page.click('#draw');
+  const fresh = await state();
+  assert.equal(fresh.status, 'new');
+  assert.equal(await page.evaluate(() => document.getElementById('undo').disabled), true);
+
+  await page.keyboard.press('1');
+  const rated = await state();
+  assert.equal(rated.status, 'forgot');
+  assert.match(rated.meta ?? '', /已練習 1 \/ 8798/);
+  assert.equal(await page.evaluate(() => document.getElementById('undo').disabled), false);
+
+  await page.click('#undo');
+  const undone = await state();
+  assert.equal(undone.status, 'new');
+  assert.match(undone.meta ?? '', /已練習 0 \/ 8798/);
+  assert.equal(await page.evaluate(() => document.getElementById('undo').disabled), true);
+
+  await page.keyboard.press('2');
+  await page.keyboard.press('3');
+  await page.click('#undo');
+  const back = await state();
+  assert.equal(back.status, 'mixed');
+  assert.match(back.meta ?? '', /已練習 1 \/ 8798/);
+});
+
 await check('drawing the next card hides the definition again', async () => {
   await page.click('#draw');
   const first = await state();

@@ -1,6 +1,12 @@
 import { requireElement } from './dom.js';
 import { Status } from './review.js';
 
+const RATING_KEYS = Object.freeze({
+  '1': Status.FORGOT,
+  '2': Status.MIXED,
+  '3': Status.KNOWN,
+});
+
 const ELEMENT_IDS = {
   card: 'card',
   word: 'word',
@@ -10,6 +16,7 @@ const ELEMENT_IDS = {
   review: 'review',
   level: 'level',
   meta: 'meta',
+  undo: 'undo',
   levelPicker: 'level-picker',
 };
 
@@ -22,8 +29,10 @@ export function createUi(scope = document) {
   const review = requireElement(scope, ELEMENT_IDS.review);
   const level = requireElement(scope, ELEMENT_IDS.level);
   const meta = requireElement(scope, ELEMENT_IDS.meta);
+  const undo = requireElement(scope, ELEMENT_IDS.undo);
   const levelPicker = requireElement(scope, ELEMENT_IDS.levelPicker);
   const ratingButtons = [...scope.querySelectorAll('[data-status]')];
+  let rateHandler = null;
 
   function makeOption(value, label) {
     const option = scope.createElement('option');
@@ -53,6 +62,16 @@ export function createUi(scope = document) {
       toggleRevealed();
     }
   });
+  scope.addEventListener('keydown', (event) => {
+    if (!rateHandler || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const status = RATING_KEYS[event.key];
+    if (!status) return;
+    if (event.target?.closest?.('input, select, textarea')) return;
+    if (scope.querySelector?.('dialog[open]')) return;
+    rateHandler(status);
+  });
 
   return {
 
@@ -80,6 +99,14 @@ export function createUi(scope = document) {
 
     setPractised(count, total) {
       meta.textContent = `已練習 ${count} / ${total}`;
+    },
+
+    setUndoReady(ready) {
+      undo.disabled = !ready;
+    },
+
+    onUndo(handler) {
+      undo.addEventListener('click', handler);
     },
 
     setLevels(levels) {
@@ -121,6 +148,7 @@ export function createUi(scope = document) {
     },
 
     onRate(handler) {
+      rateHandler = handler;
       ratingButtons.forEach((button) => {
         button.addEventListener('click', () => handler(button.dataset.status));
       });
