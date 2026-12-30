@@ -294,6 +294,32 @@ test('pick selects a card by id and reports its stored status', () => {
   assert.equal(reviewer.current, null);
 });
 
+test('nextReview prefers forgotten cards over mixed ones', () => {
+  const entries = [
+    { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
+    { id: '1級|b|乙', level: '1級', en: 'b', zh: '乙' },
+    { id: '1級|c|丙', level: '1級', en: 'c', zh: '丙' },
+  ];
+  const progress = new Map([
+    [entries[0].id, Status.MIXED],
+    [entries[1].id, Status.FORGOT],
+    [entries[2].id, Status.FORGOT],
+  ]);
+  const reviewer = createReviewer({
+    decks: new Map([['1級', entries]]),
+    progress,
+    rnd: () => 0,
+  });
+
+  assert.equal(reviewer.nextReview().entry.id, entries[1].id, 'mixed came before forgotten in the pool');
+  progress.set(entries[1].id, Status.KNOWN);
+  assert.equal(reviewer.nextReview().entry.id, entries[2].id);
+  progress.set(entries[2].id, Status.KNOWN);
+  const fallback = reviewer.nextReview();
+  assert.equal(fallback.entry.id, entries[0].id, 'mixed is still drawn when no forgotten cards remain');
+  assert.equal(fallback.status, Status.MIXED);
+});
+
 test('nextReview draws only cards rated forgot or mixed', () => {
   const entries = [
     { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
@@ -302,9 +328,9 @@ test('nextReview draws only cards rated forgot or mixed', () => {
     { id: '1級|d|丁', level: '1級', en: 'd', zh: '丁' },
   ];
   const progress = new Map([
-    [entries[0].id, Status.FORGOT],
+    [entries[0].id, Status.KNOWN],
     [entries[1].id, Status.MIXED],
-    [entries[2].id, Status.KNOWN],
+    [entries[2].id, Status.NEW],
   ]);
   const reviewer = createReviewer({
     decks: new Map([['1級', entries]]),
@@ -671,6 +697,15 @@ test('a click on the dialog backdrop closes it', () => {
   assert.equal(dialog.open, true);
   dialog.click();
   assert.equal(dialog.open, false);
+});
+
+test('the review list button shows the pool size once it is non-zero', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.setPoolCount(0);
+  assert.equal(dom.els['review-open'].textContent, '複習清單');
+  list.setPoolCount(12);
+  assert.equal(dom.els['review-open'].textContent, '複習清單 (12)');
 });
 
 test('the review list opens from its button and respects setReady', () => {

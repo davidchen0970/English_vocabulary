@@ -66,6 +66,9 @@ export function createReviewList(scope = document) {
     setReady(ready) {
       openButton.disabled = !ready;
     },
+    setPoolCount(count) {
+      openButton.textContent = count > 0 ? `複習清單 (${count})` : '複習清單';
+    },
     bindOpen(handler) {
       openButton.addEventListener('click', handler);
     },

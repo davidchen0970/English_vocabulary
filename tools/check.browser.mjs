@@ -645,6 +645,41 @@ await check('progress can be exported, cleared after confirmation, and imported'
   assert.equal(await page.evaluate(() => document.getElementById('progress-dialog').open), false);
 });
 
+await check('review prefers forgotten cards and the button shows the pool size', async () => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+  await page.click('#draw');
+  const mixed = await state();
+  await page.click('[data-status="mixed"]');
+  await page.click('#draw');
+  let forgotten = await state();
+  while (forgotten.word === mixed.word || forgotten.translation === mixed.translation) {
+    await page.click('#draw');
+    forgotten = await state();
+  }
+  await page.click('[data-status="forgot"]');
+  const label = await page.evaluate(() => document.getElementById('review-open').textContent);
+  assert.equal(label, '複習清單 (2)');
+
+  await page.click('#review');
+  const first = await state();
+  assert.equal(first.word, forgotten.word);
+  assert.equal(first.status, 'forgot');
+  await page.click('[data-status="known"]');
+  await page.click('#review');
+  const second = await state();
+  assert.equal(second.word, mixed.word);
+  assert.equal(second.status, 'mixed');
+  await page.click('[data-status="known"]');
+  assert.equal(
+    await page.evaluate(() => document.getElementById('review-open').textContent),
+    '複習清單',
+  );
+});
+
 await check('drawing the next card hides the definition again', async () => {
   await page.click('#draw');
   const first = await state();

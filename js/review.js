@@ -66,7 +66,9 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
     },
 
     nextReview() {
-      const picked = pickRandom(reviewPool(), rnd);
+      const items = reviewPool();
+      const forgotten = items.filter(({ status }) => status === Status.FORGOT);
+      const picked = pickRandom(forgotten.length > 0 ? forgotten : items, rnd);
       return asQuestion(picked ? picked.entry : null);
     },
 

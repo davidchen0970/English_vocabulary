@@ -67,6 +67,8 @@ async function main() {
   );
   const total = countCards(decks);
   ui.setPractised(progress.answered, total);
+  const refreshPoolCount = () => reviewList.setPoolCount(reviewer.pool().length);
+  refreshPoolCount();
 
   ui.onDraw(() => {
     const question = reviewer.next();
@@ -111,6 +113,7 @@ async function main() {
       const count = progress.replaceAll(known);
       ui.setPractised(progress.answered, total);
       if (reviewer.current) ui.paint(reviewer.currentStatus());
+      refreshPoolCount();
       progressTools.setCount(progress.answered);
       progressTools.setMessage(`已匯入 ${count} 筆進度`);
     } catch (error) {
@@ -122,6 +125,7 @@ async function main() {
     progress.clear();
     ui.setPractised(progress.answered, total);
     if (reviewer.current) ui.paint(reviewer.currentStatus());
+    refreshPoolCount();
     progressTools.setCount(progress.answered);
     progressTools.setMessage('進度已清除');
   });
@@ -131,6 +135,7 @@ async function main() {
     if (applied) {
       ui.paint(applied);
       ui.setPractised(progress.answered, total);
+      refreshPoolCount();
     }
   });
 
