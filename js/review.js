@@ -42,6 +42,19 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
       return current ? { entry: current, status: statusOf(current) } : null;
     },
 
+    nextReview() {
+      const pool = [];
+      for (const entries of decks.values()) {
+        for (const entry of entries) {
+          const status = progress?.get(entry.id) ?? null;
+          if (status === Status.FORGOT || status === Status.MIXED) pool.push(entry);
+        }
+      }
+      const entry = pickRandom(pool, rnd);
+      current = entry;
+      return current ? { entry: current, status: statusOf(current) } : null;
+    },
+
     rate(status) {
       if (!current) return null;
       if (!RATINGS.some((rating) => rating.status === status)) return null;

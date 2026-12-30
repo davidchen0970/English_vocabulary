@@ -5,6 +5,7 @@ const ELEMENT_IDS = {
   word: 'word',
   translation: 'translation',
   draw: 'draw',
+  review: 'review',
   level: 'level',
   meta: 'meta',
 };
@@ -14,11 +15,12 @@ export function createUi(scope = document) {
   const word = scope.getElementById(ELEMENT_IDS.word);
   const translation = scope.getElementById(ELEMENT_IDS.translation);
   const draw = scope.getElementById(ELEMENT_IDS.draw);
+  const review = scope.getElementById(ELEMENT_IDS.review);
   const level = scope.getElementById(ELEMENT_IDS.level);
   const meta = scope.getElementById(ELEMENT_IDS.meta);
   const ratingButtons = [...scope.querySelectorAll('[data-status]')];
 
-  if (!card || !word || !translation || !draw || !level || !meta) {
+  if (!card || !word || !translation || !draw || !review || !level || !meta) {
     throw new Error('the page is missing required elements, cannot initialise');
   }
 
@@ -72,10 +74,15 @@ export function createUi(scope = document) {
 
     setReady(ready) {
       draw.disabled = !ready;
+      review.disabled = !ready;
     },
 
     onDraw(handler) {
       draw.addEventListener('click', handler);
+    },
+
+    onReview(handler) {
+      review.addEventListener('click', handler);
     },
 
     onRate(handler) {

@@ -122,6 +122,7 @@ const state = () =>
     translation: document.getElementById('translation')?.textContent ?? null,
     wordColor: getComputedStyle(document.querySelector('.card__word')).backgroundColor,
     drawDisabled: document.getElementById('draw')?.disabled ?? null,
+    reviewDisabled: document.getElementById('review')?.disabled ?? null,
     revealed: document.getElementById('card')?.dataset.revealed ?? null,
     expanded: document.getElementById('card')?.getAttribute('aria-expanded') ?? null,
     translationVisible: getComputedStyle(document.getElementById('translation')).visibility,
@@ -330,6 +331,7 @@ await check('the button unlocks once loaded and reports the card count', async (
   assert.match(ready.word ?? '', /8798/, `expected the parsed card count, saw: ${ready.word}`);
   assert.match(ready.meta ?? '', /已練習 0 \/ 8798/, `progress line wrong: ${ready.meta}`);
   assert.equal(ready.level, '', 'no level badge while showing a message');
+  assert.equal(ready.reviewDisabled, false, 'review unlocks with draw');
   await shot('01-ready');
 });
 
@@ -458,6 +460,27 @@ await check('rating before any draw does not break anything', async () => {
   assert.equal(fresh.translation, '', 'a notice should not leave the previous definition on screen');
   assert.match(fresh.meta ?? '', /已練習 0 \/ 8798/, `progress line wrong after clear: ${fresh.meta}`);
   await shot('04-rate-without-draw');
+});
+
+await check('review draws forgotten cards and empties once they are known', async () => {
+  await page.click('#draw');
+  const first = await state();
+  assert.ok(first.word?.length > 1);
+  await page.click('[data-status="forgot"]');
+
+  await page.click('#review');
+  const reviewed = await state();
+  assert.equal(reviewed.word, first.word, 'the only forgotten card is the one review should draw');
+  assert.equal(reviewed.level, first.level);
+  assert.equal(reviewed.status, 'forgot');
+  assert.equal(reviewed.translationVisible, 'hidden');
+
+  await page.click('[data-status="known"]');
+  await page.click('#review');
+  const empty = await state();
+  assert.match(empty.word ?? '', /沒有需要複習/);
+  assert.equal(empty.status, 'none');
+  assert.match(empty.meta ?? '', /已練習 1 \/ 8798/, `progress line wrong: ${empty.meta}`);
 });
 
 await check('drawing the next card hides the definition again', async () => {

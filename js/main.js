@@ -7,6 +7,7 @@ const COPY = Object.freeze({
   loadingBytes: (kb) => `單字表載入中… ${kb} KB`,
   loadFailed: '單字表載入失敗\n請重新整理頁面再試一次',
   empty: '單字表裡沒有可出的單字',
+  noReview: '目前沒有需要複習的單字',
   ready: (total) => `共 ${total} 個單字，按「隨機選一個」開始`,
 });
 
@@ -57,6 +58,12 @@ async function main() {
     const question = reviewer.next();
     if (question) ui.render(question);
     else ui.showMessage(COPY.empty, Status.NONE);
+  });
+
+  ui.onReview(() => {
+    const question = reviewer.nextReview();
+    if (question) ui.render(question);
+    else ui.showMessage(COPY.noReview, Status.NONE);
   });
 
   ui.onRate((status) => {

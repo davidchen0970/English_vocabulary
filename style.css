@@ -2,6 +2,7 @@
     --color-forgot: #a03a2a;
     --color-mixed: #f2d544;
     --color-known: #1f7a4d;
+    --color-review: #1f6f8b;
     --color-draw: #9a6b0f;
     --color-unseen: gray;
     --color-background: #fbfaf6;
@@ -130,6 +131,10 @@ h1 {
     background-color: var(--color-known);
 }
 
+.btn--review {
+    background-color: var(--color-review);
+}
+
 .btn--draw {
     background-color: var(--color-draw);
 }
@@ -225,7 +230,7 @@ h1 {
     right: 0;
     bottom: 2vh;
     display: grid;
-    grid-template-columns: 20fr 20fr 20fr 35fr;
+    grid-template-columns: 17fr 17fr 17fr 17fr 32fr;
     gap: var(--space-2);
     padding: 0 var(--space-5);
     max-width: var(--content-max);
@@ -254,7 +259,7 @@ h1 {
     }
 
     .btn--draw {
-        grid-column: 1 / -1;
+        grid-column: 2 / -1;
     }
 }
 

@@ -246,6 +246,57 @@ test('an unreadable stored status falls back to NEW instead of painting junk', (
   assert.equal(reviewer.next().status, Status.NEW);
 });
 
+test('nextReview draws only cards rated forgot or mixed', () => {
+  const entries = [
+    { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
+    { id: '1級|b|乙', level: '1級', en: 'b', zh: '乙' },
+    { id: '1級|c|丙', level: '1級', en: 'c', zh: '丙' },
+    { id: '1級|d|丁', level: '1級', en: 'd', zh: '丁' },
+  ];
+  const progress = new Map([
+    [entries[0].id, Status.FORGOT],
+    [entries[1].id, Status.MIXED],
+    [entries[2].id, Status.KNOWN],
+  ]);
+  const reviewer = createReviewer({
+    decks: new Map([['1級', entries]]),
+    progress,
+    rnd: () => 0.99,
+  });
+
+  const question = reviewer.nextReview();
+  assert.equal(question.entry.id, entries[1].id);
+  assert.equal(question.status, Status.MIXED);
+});
+
+test('nextReview returns null and clears current when the pool is empty', () => {
+  const entries = [{ id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }];
+  const reviewer = createReviewer({
+    decks: new Map([['1級', entries]]),
+    progress: new Map([[entries[0].id, Status.KNOWN]]),
+    rnd: () => 0,
+  });
+  reviewer.next();
+  assert.ok(reviewer.current);
+
+  assert.equal(reviewer.nextReview(), null);
+  assert.equal(reviewer.current, null, 'a stale current card would still accept a rating');
+});
+
+test('rating a review card as known removes it from the pool', () => {
+  const entry = { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' };
+  const progress = new Map([[entry.id, Status.FORGOT]]);
+  const reviewer = createReviewer({
+    decks: new Map([['1級', [entry]]]),
+    progress,
+    rnd: () => 0,
+  });
+
+  assert.equal(reviewer.nextReview().entry.id, entry.id);
+  reviewer.rate(Status.KNOWN);
+  assert.equal(reviewer.nextReview(), null);
+});
+
 test('the rating list matches Status and the on-screen button order', () => {
 
   assert.deepEqual(RATINGS.map((r) => r.label), ['忘記了', '還可以', '我記得!']);
@@ -294,6 +345,7 @@ function makeFakeDom() {
     word: fakeElement('word'),
     translation: fakeElement('translation'),
     draw: fakeElement('draw'),
+    review: fakeElement('review'),
     level: fakeElement('level'),
     meta: fakeElement('meta'),
   };
@@ -451,13 +503,26 @@ test('the three rating buttons deliver their status when clicked', () => {
   assert.deepEqual(seen, ['forgot', 'mixed', 'known']);
 });
 
-test('setReady drives the disabled flag; the persistence note lands on title', () => {
+test('onReview fires when the review button is clicked', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  let clicks = 0;
+  ui.onReview(() => {
+    clicks += 1;
+  });
+  dom.els.review.click();
+  assert.equal(clicks, 1);
+});
+
+test('setReady drives both draw buttons; the persistence note lands on title', () => {
   const dom = makeFakeDom();
   const ui = createUi(dom);
   ui.setReady(false);
   assert.equal(dom.els.draw.disabled, true);
+  assert.equal(dom.els.review.disabled, true);
   ui.setReady(true);
   assert.equal(dom.els.draw.disabled, false);
+  assert.equal(dom.els.review.disabled, false);
   ui.notePersistenceUnavailable();
 
   assert.match(dom.els.draw.title, /無法保存/);
