@@ -584,7 +584,7 @@ test('markDrawUsed renames the draw button once a card is out', () => {
 test('a page missing a required element fails loudly instead of silently', () => {
   const dom = makeFakeDom();
   dom.getElementById = (id) => (id === 'word' ? null : dom.els[id] ?? null);
-  assert.throws(() => createUi(dom), /missing required elements/);
+  assert.throws(() => createUi(dom), /missing #word/);
 });
 
 test('createProgressStore works with nothing stored yet', () => {
