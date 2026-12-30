@@ -354,6 +354,25 @@ await check('drawing shows a card, and an unanswered one is grey', async () => {
   await shot('02-drawn');
 });
 
+await check('the speak button reads the current word aloud', async () => {
+  const supported = await page.evaluate(() => {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
+    window.__spoken = [];
+    window.speechSynthesis.cancel = () => {};
+    window.speechSynthesis.speak = (utterance) => {
+      window.__spoken.push({ text: utterance.text, lang: utterance.lang });
+    };
+    return true;
+  });
+  assert.equal(supported, true, 'this browser has no speechSynthesis');
+  assert.equal(await page.evaluate(() => document.getElementById('speak').disabled), false);
+  const before = await state();
+  await page.click('#speak');
+  const spoken = await page.evaluate(() => window.__spoken);
+  assert.deepEqual(spoken, [{ text: before.word, lang: 'en-US' }]);
+  assert.equal((await state()).revealed, before.revealed, 'speaking must not reveal the answer');
+});
+
 await check('tapping the card reveals the definition; Space hides it again', async () => {
   await page.click('#card');
   const open = await state();

@@ -86,6 +86,18 @@ async function main() {
     else ui.showMessage(COPY.noReview, Status.NONE);
   });
 
+  ui.onSpeak(() => {
+    const word = reviewer.current?.en;
+    if (!word) return;
+    if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+      return;
+    }
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = 'en-US';
+    speechSynthesis.speak(utterance);
+  });
+
   reviewList.bindOpen(() => reviewList.open(reviewer.pool()));
   reviewList.onSelect((id) => {
     const question = reviewer.pick(id);

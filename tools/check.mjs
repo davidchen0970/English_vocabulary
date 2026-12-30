@@ -434,6 +434,7 @@ function makeFakeDom() {
     word: fakeElement('word'),
     translation: fakeElement('translation'),
     draw: fakeElement('draw'),
+    speak: fakeElement('speak'),
     review: fakeElement('review'),
     level: fakeElement('level'),
     meta: fakeElement('meta'),
@@ -481,6 +482,20 @@ test('ui.render puts the word, the definition and the state in the right places'
     'new',
     'Status keys are NEW and values are new; comparing the wrong side whitens every card',
   );
+});
+
+test('the speak button unlocks for a card and locks for a message', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  const clicks = [];
+  ui.onSpeak(() => clicks.push('speak'));
+
+  ui.showMessage('載入中');
+  assert.equal(dom.els.speak.disabled, true);
+  ui.render({ entry: { en: 'above', zh: '上文的', level: '1級' }, status: Status.NEW });
+  assert.equal(dom.els.speak.disabled, false);
+  dom.els.speak.click();
+  assert.deepEqual(clicks, ['speak']);
 });
 
 test('render writes the level badge and a message clears it', () => {

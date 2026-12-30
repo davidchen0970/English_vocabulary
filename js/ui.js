@@ -6,6 +6,7 @@ const ELEMENT_IDS = {
   word: 'word',
   translation: 'translation',
   draw: 'draw',
+  speak: 'speak',
   review: 'review',
   level: 'level',
   meta: 'meta',
@@ -16,6 +17,7 @@ export function createUi(scope = document) {
   const word = requireElement(scope, ELEMENT_IDS.word);
   const translation = requireElement(scope, ELEMENT_IDS.translation);
   const draw = requireElement(scope, ELEMENT_IDS.draw);
+  const speak = requireElement(scope, ELEMENT_IDS.speak);
   const review = requireElement(scope, ELEMENT_IDS.review);
   const level = requireElement(scope, ELEMENT_IDS.level);
   const meta = requireElement(scope, ELEMENT_IDS.meta);
@@ -49,6 +51,7 @@ export function createUi(scope = document) {
       word.textContent = entry.en;
       translation.textContent = entry.zh;
       level.textContent = entry.level;
+      speak.disabled = false;
       setStatus(status);
       setRevealed(false);
     },
@@ -61,6 +64,7 @@ export function createUi(scope = document) {
       word.textContent = text;
       translation.textContent = '';
       level.textContent = '';
+      speak.disabled = true;
       setStatus(status);
       setRevealed(false);
     },
@@ -80,6 +84,10 @@ export function createUi(scope = document) {
 
     onDraw(handler) {
       draw.addEventListener('click', handler);
+    },
+
+    onSpeak(handler) {
+      speak.addEventListener('click', handler);
     },
 
     onReview(handler) {
