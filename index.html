@@ -26,7 +26,7 @@
         <button type="button" class="ghost-btn speak-btn" id="speak" aria-label="朗讀單字" disabled>朗讀</button>
         <div class="card" id="card" data-status="none" data-revealed="false" tabindex="0" role="button" aria-expanded="false" aria-controls="translation">
             <span class="card__level" id="level"></span>
-            <p class="card__word" id="word"></p>
+            <p class="card__word" id="word" aria-live="polite" aria-atomic="true"></p>
             <p class="card__translation" id="translation"></p>
         </div>
     </main>

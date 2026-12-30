@@ -425,6 +425,9 @@ function fakeElement(id) {
     close() {
       this.open = false;
     },
+    focus() {
+      this.focused = true;
+    },
     click() {
       (this._listeners.click ?? []).forEach((handler) => handler({ target: this }));
     },
@@ -780,6 +783,7 @@ test('the review list shows its empty message and closes from its button', () =>
   assert.equal(dom.els['review-list'].children.length, 0);
   dom.els['review-close'].click();
   assert.equal(dom.els['review-dialog'].open, false);
+  assert.equal(dom.els['review-open'].focused, true, 'focus should return to the opener');
 });
 
 test('clicking a review item reports its id and closes the dialog', () => {
@@ -857,6 +861,7 @@ test('the progress dialog exports, imports, and arms clear before wiping', () =>
   dom.els['progress-clear'].click();
   dom.els['progress-close'].click();
   assert.equal(dom.els['progress-dialog'].open, false);
+  assert.equal(dom.els['progress-open'].focused, true, 'focus should return to the opener');
   tools.open(0);
   assert.equal(dom.els['progress-clear'].textContent, '清除進度', 'closing must disarm clear');
 });

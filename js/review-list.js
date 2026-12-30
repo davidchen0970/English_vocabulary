@@ -31,7 +31,9 @@ export function createReviewList(scope = document) {
   let items = [];
 
   function closeDialog() {
-    if (dialog.open) dialog.close();
+    if (!dialog.open) return;
+    dialog.close();
+    openButton.focus();
   }
 
   function makeOption(value, label) {
@@ -106,6 +108,7 @@ export function createReviewList(scope = document) {
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeDialog();
   });
+  dialog.addEventListener('close', () => openButton.focus());
 
   return {
     open,

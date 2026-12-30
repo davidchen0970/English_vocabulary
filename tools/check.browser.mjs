@@ -403,6 +403,15 @@ await check('the speak button reads the current word aloud', async () => {
   assert.equal((await state()).revealed, before.revealed, 'speaking must not reveal the answer');
 });
 
+await check('the card word is a live region for screen readers', async () => {
+  const live = await page.evaluate(() => ({
+    live: document.getElementById('word').getAttribute('aria-live'),
+    atomic: document.getElementById('word').getAttribute('aria-atomic'),
+  }));
+  assert.equal(live.live, 'polite');
+  assert.equal(live.atomic, 'true');
+});
+
 await check('tapping the card reveals the definition; Space hides it again', async () => {
   await page.click('#card');
   const open = await state();
@@ -604,6 +613,12 @@ await check('the review list shows the pool and picking a row opens that card', 
 
   await page.click('#review-close');
   assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'review-open');
+
+  await page.click('#review-open');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'review-open');
 });
 
 await check('progress can be exported, cleared after confirmation, and imported', async () => {
@@ -719,6 +734,7 @@ await check('progress can be exported, cleared after confirmation, and imported'
 
   await page.click('#progress-close');
   assert.equal(await page.evaluate(() => document.getElementById('progress-dialog').open), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'progress-open');
 
   await page.click('#review-open');
   const forgotTag = await page.evaluate(() => ({

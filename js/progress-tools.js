@@ -33,7 +33,9 @@ export function createProgressTools(scope = document) {
 
   function closeDialog() {
     resetClear();
-    if (dialog.open) dialog.close();
+    if (!dialog.open) return;
+    dialog.close();
+    openButton.focus();
   }
 
   function open(count, totalCount) {
@@ -63,7 +65,10 @@ export function createProgressTools(scope = document) {
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeDialog();
   });
-  dialog.addEventListener('close', resetClear);
+  dialog.addEventListener('close', () => {
+    resetClear();
+    openButton.focus();
+  });
 
   return {
     open,
