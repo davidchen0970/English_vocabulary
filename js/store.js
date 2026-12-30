@@ -128,6 +128,10 @@ export function createProgressStore(storage = globalThis.localStorage) {
     get persistent() {
       return persistent;
     },
+
+    get answered() {
+      return records.size;
+    },
   };
 }
 

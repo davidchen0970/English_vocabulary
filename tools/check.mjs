@@ -294,6 +294,8 @@ function makeFakeDom() {
     word: fakeElement('word'),
     translation: fakeElement('translation'),
     draw: fakeElement('draw'),
+    level: fakeElement('level'),
+    meta: fakeElement('meta'),
   };
   const ratings = ['forgot', 'mixed', 'known'].map((status) => {
     const element = fakeElement(`rate-${status}`);
@@ -320,6 +322,23 @@ test('ui.render puts the word, the definition and the state in the right places'
     'new',
     'Status keys are NEW and values are new; comparing the wrong side whitens every card',
   );
+});
+
+test('render writes the level badge and a message clears it', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'above', zh: '(adj.5)上文的', level: '4級' }, status: Status.NEW });
+
+  assert.equal(dom.els.level.textContent, '4級');
+  ui.showMessage('單字表載入中…');
+  assert.equal(dom.els.level.textContent, '');
+});
+
+test('setPractised writes the answered count against the total', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.setPractised(3, 8798);
+  assert.equal(dom.els.meta.textContent, '已練習 3 / 8798');
 });
 
 test('a drawn card starts with the definition hidden', () => {
@@ -454,6 +473,16 @@ test('createProgressStore works with nothing stored yet', () => {
   const store = createProgressStore(new FakeStorage());
   assert.equal(store.get('anything'), null);
   assert.equal(store.persistent, true);
+  assert.equal(store.answered, 0);
+});
+
+test('the progress store counts distinct answered cards', () => {
+  const store = createProgressStore(new FakeStorage());
+  store.set('1級|a|甲', Status.FORGOT);
+  store.set('1級|a|甲', Status.KNOWN);
+  store.set('1級|b|乙', Status.MIXED);
+
+  assert.equal(store.answered, 2, 'rating the same card again must not count twice');
 });
 
 asyncTest('unreadable saved progress is dropped without switching storing off', async () => {

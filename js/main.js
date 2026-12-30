@@ -33,6 +33,8 @@ async function main() {
   }
 
   const reviewer = createReviewer({ decks, progress });
+  const total = countCards(decks);
+  ui.setPractised(progress.answered, total);
 
   ui.onDraw(() => {
     const question = reviewer.next();
@@ -42,11 +44,14 @@ async function main() {
 
   ui.onRate((status) => {
     const applied = reviewer.rate(status);
-    if (applied) ui.paint(applied);
+    if (applied) {
+      ui.paint(applied);
+      ui.setPractised(progress.answered, total);
+    }
   });
 
   ui.setReady(true);
-  ui.showMessage(COPY.ready(countCards(decks)), Status.NONE);
+  ui.showMessage(COPY.ready(total), Status.NONE);
 }
 
 main();

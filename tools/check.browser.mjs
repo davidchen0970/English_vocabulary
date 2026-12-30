@@ -122,6 +122,8 @@ const state = () =>
     revealed: document.getElementById('card')?.dataset.revealed ?? null,
     expanded: document.getElementById('card')?.getAttribute('aria-expanded') ?? null,
     translationVisible: getComputedStyle(document.getElementById('translation')).visibility,
+    level: document.getElementById('level')?.textContent ?? null,
+    meta: document.getElementById('meta')?.textContent ?? null,
     progress: (() => {
       try {
         return JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}');
@@ -323,6 +325,8 @@ await check('the button unlocks once loaded and reports the card count', async (
   });
   const ready = await state();
   assert.match(ready.word ?? '', /8798/, `expected the parsed card count, saw: ${ready.word}`);
+  assert.match(ready.meta ?? '', /已練習 0 \/ 8798/, `progress line wrong: ${ready.meta}`);
+  assert.equal(ready.level, '', 'no level badge while showing a message');
   await shot('01-ready');
 });
 
@@ -332,6 +336,7 @@ await check('drawing shows a card, and an unanswered one is grey', async () => {
   drawn = await state();
 
   assert.ok(drawn.word?.length > 1, `the word slot is empty: ${JSON.stringify(drawn)}`);
+  assert.match(drawn.level ?? '', /^\d級$/, `level badge wrong: ${drawn.level}`);
   assert.ok(drawn.translation?.includes('('), `the definition does not look split: ${drawn.translation}`);
   assert.equal(drawn.revealed, 'false');
   assert.equal(drawn.expanded, 'false');
@@ -414,6 +419,7 @@ await check('a rating is written to localStorage', async () => {
     /^\d級\|[^|]+\|.+$/,
     `the key should be level|word|definition so part-of-speech siblings do not collide: ${entries[0][0]}`,
   );
+  assert.match(after.meta ?? '', /已練習 1 \/ 8798/, `progress line wrong: ${after.meta}`);
 });
 
 await check('text clears the contrast bar on every button and card state', async () => {
@@ -433,6 +439,7 @@ await check('progress survives a reload', async () => {
   });
   const after = await state();
   assert.equal(after.progress[before], 'known', 'the last answer should still be there after a reload');
+  assert.match(after.meta ?? '', /已練習 1 \/ 8798/, `progress line wrong after reload: ${after.meta}`);
 });
 
 await check('rating before any draw does not break anything', async () => {
@@ -446,6 +453,7 @@ await check('rating before any draw does not break anything', async () => {
   const fresh = await state();
   assert.equal(Object.keys(fresh.progress).length, 0, 'nothing was drawn, so nothing should be stored');
   assert.equal(fresh.translation, '', 'a notice should not leave the previous definition on screen');
+  assert.match(fresh.meta ?? '', /已練習 0 \/ 8798/, `progress line wrong after clear: ${fresh.meta}`);
   await shot('04-rate-without-draw');
 });
 

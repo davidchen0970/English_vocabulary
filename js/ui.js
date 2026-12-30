@@ -5,6 +5,8 @@ const ELEMENT_IDS = {
   word: 'word',
   translation: 'translation',
   draw: 'draw',
+  level: 'level',
+  meta: 'meta',
 };
 
 export function createUi(scope = document) {
@@ -12,9 +14,11 @@ export function createUi(scope = document) {
   const word = scope.getElementById(ELEMENT_IDS.word);
   const translation = scope.getElementById(ELEMENT_IDS.translation);
   const draw = scope.getElementById(ELEMENT_IDS.draw);
+  const level = scope.getElementById(ELEMENT_IDS.level);
+  const meta = scope.getElementById(ELEMENT_IDS.meta);
   const ratingButtons = [...scope.querySelectorAll('[data-status]')];
 
-  if (!card || !word || !translation || !draw) {
+  if (!card || !word || !translation || !draw || !level || !meta) {
     throw new Error('the page is missing required elements, cannot initialise');
   }
 
@@ -45,6 +49,7 @@ export function createUi(scope = document) {
     render({ entry, status }) {
       word.textContent = entry.en;
       translation.textContent = entry.zh;
+      level.textContent = entry.level;
       setStatus(status);
       setRevealed(false);
     },
@@ -56,8 +61,13 @@ export function createUi(scope = document) {
     showMessage(text, status = Status.NONE) {
       word.textContent = text;
       translation.textContent = '';
+      level.textContent = '';
       setStatus(status);
       setRevealed(false);
+    },
+
+    setPractised(count, total) {
+      meta.textContent = `已練習 ${count} / ${total}`;
     },
 
     setReady(ready) {
