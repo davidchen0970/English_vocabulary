@@ -141,6 +141,17 @@ const state = () =>
 
 const shot = (name) => page.screenshot({ path: join(OUT_DIR, `${name}.png`) });
 
+const sidebarOpen = () =>
+  page.evaluate(() => document.getElementById('sidebar')?.dataset.open === 'true');
+
+const openSidebar = async () => {
+  if (!(await sidebarOpen())) await page.click('#sidebar-toggle');
+};
+
+const closeSidebar = async () => {
+  if (await sidebarOpen()) await page.click('#sidebar-toggle');
+};
+
 const cssColor = (variable) =>
   page.evaluate((name) => {
     const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -202,6 +213,8 @@ const measureContrast = async (label) => {
       '.btn:not(:disabled)',
       '.ghost-btn:not(:disabled)',
       '.select-control:not(:disabled)',
+      '.sidebar-toggle',
+      '.sidebar h1',
       '.card__word',
       '.card__translation',
       '.card__level',
@@ -310,7 +323,11 @@ await check('the layout holds from 320px to 1440px wide', async () => {
     await page.setViewport({ width, height });
     const layout = await page.evaluate(() => {
       const box = (element) => element.getBoundingClientRect();
-      const buttons = [...document.querySelectorAll('.btn, .ghost-btn, .select-control')]
+      const buttons = [...document.querySelectorAll('.btn, .ghost-btn, .select-control, .sidebar-toggle')]
+        .filter(
+          (element) =>
+            element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden',
+        )
         .map(box)
         .filter((b) => b.width > 0 && b.height > 0);
       return {
@@ -365,6 +382,85 @@ await check('the button unlocks once loaded and reports the card count', async (
   assert.equal(ready.reviewDisabled, false, 'review unlocks with draw');
   assert.equal(ready.drawLabel, '隨機選一個');
   await shot('01-ready');
+});
+
+await check('the sidebar opens from the hamburger and closes cleanly', async () => {
+  const closed = await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    const toggle = document.getElementById('sidebar-toggle');
+    return {
+      open: sidebar.dataset.open,
+      hidden: sidebar.getAttribute('aria-hidden'),
+      inert: sidebar.inert,
+      expanded: toggle.getAttribute('aria-expanded'),
+      label: toggle.getAttribute('aria-label'),
+      visibility: getComputedStyle(sidebar).visibility,
+    };
+  });
+  assert.equal(closed.open, 'false');
+  assert.equal(closed.hidden, 'true');
+  assert.equal(closed.inert, true);
+  assert.equal(closed.expanded, 'false');
+  assert.equal(closed.label, '開啟選單');
+  assert.equal(closed.visibility, 'hidden');
+
+  await page.click('#sidebar-toggle');
+  const opened = await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    const toggle = document.getElementById('sidebar-toggle');
+    const box = (element) => element.getBoundingClientRect();
+    const controls = ['meta', 'undo', 'level-picker', 'review-open', 'progress-open'];
+    return {
+      open: sidebar.dataset.open,
+      hidden: sidebar.getAttribute('aria-hidden'),
+      inert: sidebar.inert,
+      expanded: toggle.getAttribute('aria-expanded'),
+      label: toggle.getAttribute('aria-label'),
+      visibility: getComputedStyle(sidebar).visibility,
+      position: getComputedStyle(sidebar).position,
+      left: box(sidebar).left,
+      width: box(sidebar).width,
+      viewport: window.innerWidth,
+      focused: document.activeElement.id,
+      controlsInside: controls.every((id) => sidebar.contains(document.getElementById(id))),
+      direction: getComputedStyle(document.querySelector('.sidebar .meta-row')).flexDirection,
+      toggleBg: getComputedStyle(toggle).backgroundColor,
+      toggleColor: getComputedStyle(toggle).color,
+    };
+  });
+  assert.equal(opened.open, 'true');
+  assert.equal(opened.hidden, 'false');
+  assert.equal(opened.inert, false);
+  assert.equal(opened.expanded, 'true');
+  assert.equal(opened.label, '關閉選單');
+  assert.equal(opened.visibility, 'visible');
+  assert.equal(opened.position, 'fixed');
+  assert.equal(opened.left, 0);
+  assert.ok(opened.width <= opened.viewport);
+  assert.equal(opened.focused, 'sidebar');
+  assert.equal(opened.controlsInside, true);
+  assert.equal(opened.direction, 'column');
+  assert.equal(opened.toggleBg, 'rgb(11, 92, 171)');
+  assert.equal(opened.toggleColor, 'rgb(255, 255, 255)');
+  assert.deepEqual(await measureContrast('sidebar-open'), []);
+  await shot('01-sidebar-open');
+
+  await page.click('#sidebar-backdrop');
+  const backdropClosed = await page.evaluate(() => ({
+    open: document.getElementById('sidebar').dataset.open,
+    focused: document.activeElement.id,
+  }));
+  assert.equal(backdropClosed.open, 'false');
+  assert.equal(backdropClosed.focused, 'sidebar-toggle');
+
+  await page.click('#sidebar-toggle');
+  await page.keyboard.press('Escape');
+  const escapeClosed = await page.evaluate(() => ({
+    open: document.getElementById('sidebar').dataset.open,
+    focused: document.activeElement.id,
+  }));
+  assert.equal(escapeClosed.open, 'false');
+  assert.equal(escapeClosed.focused, 'sidebar-toggle');
 });
 
 let drawn = null;
@@ -454,7 +550,11 @@ await check('Chinese text is drawn by a Traditional face, not Japanese (Linux on
       `${selector} is drawn by a jp/kr/sc face: ${faces.join(', ')}`,
     );
   };
-  for (const selector of ['h1', '.btn--forgot', '#translation', '#meta', '.ghost-btn']) {
+  for (const selector of ['.btn--forgot', '#translation']) {
+    await assertTraditional(selector);
+  }
+  await openSidebar();
+  for (const selector of ['h1', '#meta', '.ghost-btn']) {
     await assertTraditional(selector);
   }
   await page.click('#review-open');
@@ -467,6 +567,7 @@ await check('Chinese text is drawn by a Traditional face, not Japanese (Linux on
     await assertTraditional(selector);
   }
   await page.click('#progress-close');
+  await closeSidebar();
 });
 
 await check('the three rating buttons really change the colour (they used to be dead)', async () => {
@@ -562,6 +663,7 @@ await check('the review list shows the pool and picking a row opens that card', 
   const card = await state();
   await page.click('[data-status="mixed"]');
 
+  await openSidebar();
   await page.click('#review-open');
   const listed = await page.evaluate(() => {
     const dialog = document.getElementById('review-dialog');
@@ -596,7 +698,9 @@ await check('the review list shows the pool and picking a row opens that card', 
   assert.equal(picked.word, card.word);
   assert.equal(picked.status, 'mixed');
 
+  await closeSidebar();
   await page.click('[data-status="known"]');
+  await openSidebar();
   await page.click('#review-open');
   const empty = await page.evaluate(() => ({
     open: document.getElementById('review-dialog').open,
@@ -619,6 +723,7 @@ await check('the review list shows the pool and picking a row opens that card', 
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'review-open');
+  await closeSidebar();
 });
 
 await check('progress can be exported, cleared after confirmation, and imported', async () => {
@@ -651,6 +756,7 @@ await check('progress can be exported, cleared after confirmation, and imported'
     };
   });
 
+  await openSidebar();
   await page.click('#progress-open');
   const opened = await page.evaluate(() => ({
     open: document.getElementById('progress-dialog').open,
@@ -745,6 +851,7 @@ await check('progress can be exported, cleared after confirmation, and imported'
   assert.equal(forgotTag.text, '忘記了');
   assert.deepEqual(await measureContrast('review-list-forgot'), []);
   await page.click('#review-close');
+  await closeSidebar();
 });
 
 await check('review prefers forgotten cards and the button shows the pool size', async () => {
@@ -790,11 +897,15 @@ await check('the level picker restricts draws to the chosen level', async () => 
   assert.equal(picker.disabled, false);
   assert.deepEqual(picker.values, ['', '1級', '2級', '3級', '4級', '5級', '6級']);
 
+  await openSidebar();
   await page.select('#level-picker', '2級');
+  await closeSidebar();
   await page.click('#draw');
   const card = await state();
   assert.equal(card.level, '2級');
+  await openSidebar();
   await page.select('#level-picker', '');
+  await closeSidebar();
 });
 
 await check('keyboard 1/2/3 rates and undo restores the last answer', async () => {
@@ -814,7 +925,9 @@ await check('keyboard 1/2/3 rates and undo restores the last answer', async () =
   assert.match(rated.meta ?? '', /已練習 1 \/ 8798/);
   assert.equal(await page.evaluate(() => document.getElementById('undo').disabled), false);
 
+  await openSidebar();
   await page.click('#undo');
+  await closeSidebar();
   const undone = await state();
   assert.equal(undone.status, 'new');
   assert.match(undone.meta ?? '', /已練習 0 \/ 8798/);
@@ -822,7 +935,9 @@ await check('keyboard 1/2/3 rates and undo restores the last answer', async () =
 
   await page.keyboard.press('2');
   await page.keyboard.press('3');
+  await openSidebar();
   await page.click('#undo');
+  await closeSidebar();
   const back = await state();
   assert.equal(back.status, 'mixed');
   assert.match(back.meta ?? '', /已練習 1 \/ 8798/);
@@ -870,13 +985,17 @@ await check('the dark palette is applied and also clears contrast', async () => 
   }
   await shot('05-dark-known');
 
+  await page.click('#sidebar-toggle');
   await page.click('#progress-open');
   failures.push(...(await measureContrast('dark-progress')));
   await page.click('#progress-close');
+  await page.click('#sidebar-toggle');
   await page.click('[data-status="forgot"]');
+  await page.click('#sidebar-toggle');
   await page.click('#review-open');
   failures.push(...(await measureContrast('dark-review')));
   await page.click('#review-close');
+  await page.click('#sidebar-toggle');
   assert.deepEqual(failures, []);
 });
 

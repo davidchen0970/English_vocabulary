@@ -10,19 +10,29 @@
 </head>
 
 <body>
-    <header class="masthead">
-        <h1>英文單字小幫手</h1>
-        <div class="meta-row">
-            <p class="meta" id="meta"></p>
-            <button type="button" class="ghost-btn" id="undo" disabled>復原</button>
-            <label class="level-picker">
-                <span>出題等級</span>
-                <select class="select-control" id="level-picker" aria-label="出題等級" disabled></select>
-            </label>
-            <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
-            <button type="button" class="ghost-btn" id="progress-open" disabled>進度</button>
-        </div>
-    </header>
+    <aside class="sidebar" id="sidebar" data-open="false" aria-hidden="true" aria-label="單字小幫手控制" tabindex="-1" inert>
+        <header class="masthead">
+            <h1>英文單字小幫手</h1>
+            <div class="meta-row">
+                <p class="meta" id="meta"></p>
+                <button type="button" class="ghost-btn" id="undo" disabled>復原</button>
+                <label class="level-picker">
+                    <span>出題等級</span>
+                    <select class="select-control" id="level-picker" aria-label="出題等級" disabled></select>
+                </label>
+                <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
+                <button type="button" class="ghost-btn" id="progress-open" disabled>進度</button>
+            </div>
+        </header>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+    <div class="topbar">
+        <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="開啟選單" aria-controls="sidebar" aria-expanded="false">
+            <span class="sidebar-toggle__bar"></span>
+            <span class="sidebar-toggle__bar"></span>
+            <span class="sidebar-toggle__bar"></span>
+        </button>
+    </div>
     <main>
         <button type="button" class="ghost-btn speak-btn" id="speak" aria-label="朗讀單字" disabled>朗讀</button>
         <div class="card" id="card" data-status="none" data-revealed="false" tabindex="0" role="button" aria-expanded="false" aria-controls="translation">

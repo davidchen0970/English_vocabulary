@@ -14,6 +14,7 @@ const jsSources = [
   'js/review.js',
   'js/review-list.js',
   'js/progress-tools.js',
+  'js/sidebar.js',
   'js/store.js',
   'js/ui.js',
   'js/main.js',

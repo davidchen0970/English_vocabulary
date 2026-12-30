@@ -29,4 +29,8 @@ export const COPY = Object.freeze({
     importFailed: '匯入失敗，請確認檔案格式',
     cleared: '進度已清除',
   }),
+  sidebar: Object.freeze({
+    open: '開啟選單',
+    close: '關閉選單',
+  }),
 });

@@ -2,6 +2,7 @@ import { COPY } from './copy.js';
 import { createReviewer, Status } from './review.js';
 import { createReviewList } from './review-list.js';
 import { createProgressTools } from './progress-tools.js';
+import { createSidebar } from './sidebar.js';
 import {
   createProgressStore,
   fetchDecks,
@@ -13,6 +14,7 @@ import { createUi } from './ui.js';
 const ui = createUi();
 const reviewList = createReviewList();
 const progressTools = createProgressTools();
+createSidebar();
 
 function countCards(decks) {
   return [...decks.values()].reduce((sum, entries) => sum + entries.length, 0);

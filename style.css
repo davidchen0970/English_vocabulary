@@ -505,40 +505,151 @@ h1 {
     font-size: 0.9rem;
 }
 
+.topbar {
+    position: sticky;
+    top: var(--space-3);
+    z-index: 50;
+    display: flex;
+    justify-content: flex-start;
+    height: 56px;
+    margin-bottom: var(--space-3);
+    pointer-events: none;
+}
+
+.sidebar-toggle {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background-color: #0b5cab;
+    color: #fff;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: filter 0.15s ease;
+}
+
+.sidebar-toggle:hover {
+    filter: brightness(1.08);
+}
+
+.sidebar-toggle:active {
+    filter: brightness(0.92);
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 3px solid var(--color-heading);
+    outline-offset: 2px;
+}
+
+.sidebar-toggle__bar {
+    display: block;
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: currentColor;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.sidebar[data-open="true"] ~ .topbar .sidebar-toggle__bar:nth-child(1) {
+    transform: translateY(9px) rotate(45deg);
+}
+
+.sidebar[data-open="true"] ~ .topbar .sidebar-toggle__bar:nth-child(2) {
+    opacity: 0;
+}
+
+.sidebar[data-open="true"] ~ .topbar .sidebar-toggle__bar:nth-child(3) {
+    transform: translateY(-9px) rotate(-45deg);
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(300px, 86vw);
+    padding: calc(var(--space-5) + 56px + var(--space-3)) var(--space-5) var(--space-5);
+    box-sizing: border-box;
+    overflow-y: auto;
+    background-color: var(--color-surface);
+    color: var(--color-surface-ink);
+    box-shadow: var(--card-shadow);
+    text-align: left;
+    transform: translateX(-105%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+}
+
+.sidebar[data-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 0.2s ease;
+}
+
+.sidebar:focus {
+    outline: none;
+}
+
+.sidebar .masthead {
+    margin: 0;
+}
+
+.sidebar h1 {
+    font-size: clamp(1.35rem, 4vw, 1.6rem);
+    margin-bottom: var(--space-4);
+}
+
+.sidebar .meta-row {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--space-3);
+}
+
+.sidebar .meta {
+    color: var(--color-surface-ink);
+    text-align: left;
+}
+
+.sidebar .ghost-btn {
+    width: 100%;
+}
+
+.sidebar .level-picker {
+    justify-content: space-between;
+}
+
+.sidebar .level-picker select {
+    flex: 1;
+    min-width: 0;
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background-color: rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.sidebar[data-open="true"] + .sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 @media (max-width: 639px) {
-    .masthead {
-        margin-bottom: var(--space-2);
-    }
-
-    .meta-row {
-        display: grid;
-        grid-template-columns: repeat(4, auto);
-        justify-content: center;
-        gap: var(--space-2);
-    }
-
-    .meta {
-        grid-column: 1 / -1;
-    }
-
-    .meta-row .ghost-btn {
-        padding: 0 var(--space-2);
-        font-size: 0.8rem;
-    }
-
-    .level-picker {
-        gap: var(--space-1);
-        font-size: 0.8rem;
-    }
-
-    .level-picker span {
-        display: none;
-    }
-
-    .level-picker select {
-        padding: 0 var(--space-2);
-    }
-
     .card {
         height: min(58vh, calc(100vh - 280px));
     }
@@ -577,7 +688,12 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
     .btn,
-    .card__word {
+    .card__word,
+    .sidebar,
+    .sidebar[data-open="true"],
+    .sidebar-backdrop,
+    .sidebar-toggle,
+    .sidebar-toggle__bar {
         transition: none;
     }
 }

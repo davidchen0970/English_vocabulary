@@ -52,6 +52,7 @@ export function fakeElement(id) {
     id,
     dataset: {},
     attributes: {},
+    inert: false,
     textContent: '',
     title: '',
     disabled: false,
@@ -112,6 +113,9 @@ export function makeFakeDom() {
     level: fakeElement('level'),
     meta: fakeElement('meta'),
     undo: fakeElement('undo'),
+    sidebar: fakeElement('sidebar'),
+    'sidebar-toggle': fakeElement('sidebar-toggle'),
+    'sidebar-backdrop': fakeElement('sidebar-backdrop'),
     'level-picker': fakeElement('level-picker'),
     'review-open': fakeElement('review-open'),
     'review-dialog': fakeElement('review-dialog'),
@@ -155,6 +159,9 @@ export function makeFakeDom() {
         ctrlKey: false,
         metaKey: false,
         altKey: false,
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
         ...extra,
       };
       (listeners.keydown ?? []).forEach((handler) => handler(event));

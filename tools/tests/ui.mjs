@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Status } from '../../js/review.js';
 import { createReviewList } from '../../js/review-list.js';
 import { createProgressTools } from '../../js/progress-tools.js';
+import { createSidebar } from '../../js/sidebar.js';
 import { createUi } from '../../js/ui.js';
 import { makeFakeDom } from './helpers.mjs';
 import { test } from './harness.mjs';
@@ -418,6 +419,54 @@ test('the progress dialog exports, imports, and arms clear before wiping', () =>
   assert.equal(dom.els['progress-clear'].textContent, '清除進度', 'closing must disarm clear');
 });
 
+
+test('the sidebar starts closed and opens from the hamburger button', () => {
+  const dom = makeFakeDom();
+  const sidebar = createSidebar(dom);
+  const panel = dom.els.sidebar;
+  const toggle = dom.els['sidebar-toggle'];
+  const backdrop = dom.els['sidebar-backdrop'];
+
+  assert.equal(sidebar.isOpen, false);
+  assert.equal(panel.dataset.open, 'false');
+  assert.equal(panel.inert, true);
+  assert.equal(panel.getAttribute('aria-hidden'), 'true');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(toggle.getAttribute('aria-label'), '開啟選單');
+
+  toggle.click();
+  assert.equal(sidebar.isOpen, true);
+  assert.equal(panel.dataset.open, 'true');
+  assert.equal(panel.inert, false);
+  assert.equal(panel.getAttribute('aria-hidden'), 'false');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(toggle.getAttribute('aria-label'), '關閉選單');
+  assert.equal(panel.focused, true);
+
+  backdrop.click();
+  assert.equal(sidebar.isOpen, false);
+  assert.equal(panel.dataset.open, 'false');
+  assert.equal(toggle.focused, true);
+
+  toggle.click();
+  const escape = dom.pressKey('Escape');
+  assert.equal(escape.prevented ?? escape.defaultPrevented, true);
+  assert.equal(sidebar.isOpen, false);
+  assert.equal(toggle.focused, true);
+});
+
+test('Escape leaves an open dialog open while closing the sidebar', () => {
+  const dom = makeFakeDom();
+  const sidebar = createSidebar(dom);
+  dom.els['sidebar-toggle'].click();
+  dom.querySelector = (selector) => (selector === 'dialog[open]' ? {} : null);
+  dom.pressKey('Escape');
+
+  assert.equal(sidebar.isOpen, true);
+  dom.querySelector = () => null;
+  dom.pressKey('Escape');
+  assert.equal(sidebar.isOpen, false);
+});
 
 test('a page missing a required element fails loudly instead of silently', () => {
   const dom = makeFakeDom();
