@@ -10,7 +10,7 @@ function dirnameOf(url) {
 }
 
 const ROOT = resolve(dirnameOf(import.meta.url));
-const OUT_DIR = process.argv[2] ?? join(tmpdir(), 'english-vocabulary-shots');
+const OUT_DIR = process.argv[2] ?? process.env.SHOTS_DIR ?? join(tmpdir(), 'english-vocabulary-shots');
 
 let passed = 0;
 const failures = [];
@@ -53,7 +53,7 @@ async function loadPuppeteer() {
 const puppeteer = await loadPuppeteer();
 if (!puppeteer) {
   console.log('skipping browser verification: puppeteer-core not found');
-  console.log('  NODE_PATH=<dir with node_modules> npm run check:browser');
+  console.log('  run npm install, or set NODE_PATH to a node_modules dir, then npm run check:browser');
   process.exit(0);
 }
 

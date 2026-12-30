@@ -7,5 +7,8 @@
   "scripts": {
     "check": "node tools/check.mjs",
     "check:browser": "node tools/check.browser.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
   }
 }
