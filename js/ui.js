@@ -10,6 +10,7 @@ const ELEMENT_IDS = {
   review: 'review',
   level: 'level',
   meta: 'meta',
+  levelPicker: 'level-picker',
 };
 
 export function createUi(scope = document) {
@@ -21,7 +22,15 @@ export function createUi(scope = document) {
   const review = requireElement(scope, ELEMENT_IDS.review);
   const level = requireElement(scope, ELEMENT_IDS.level);
   const meta = requireElement(scope, ELEMENT_IDS.meta);
+  const levelPicker = requireElement(scope, ELEMENT_IDS.levelPicker);
   const ratingButtons = [...scope.querySelectorAll('[data-status]')];
+
+  function makeOption(value, label) {
+    const option = scope.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }
 
   function setStatus(status) {
     const known = Object.values(Status);
@@ -73,9 +82,26 @@ export function createUi(scope = document) {
       meta.textContent = `已練習 ${count} / ${total}`;
     },
 
+    setLevels(levels) {
+      levelPicker.replaceChildren(
+        makeOption('', '全部等級'),
+        ...levels.map((level) => makeOption(level, level)),
+      );
+      levelPicker.value = '';
+    },
+
+    selectedLevel() {
+      return levelPicker.value || null;
+    },
+
+    onLevelChange(handler) {
+      levelPicker.addEventListener('change', () => handler(levelPicker.value || null));
+    },
+
     setReady(ready) {
       draw.disabled = !ready;
       review.disabled = !ready;
+      levelPicker.disabled = !ready;
     },
 
     markDrawUsed() {

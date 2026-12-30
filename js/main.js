@@ -66,12 +66,13 @@ async function main() {
     [...decks.values()].flatMap((entries) => entries.map((entry) => entry.id)),
   );
   const total = countCards(decks);
+  ui.setLevels(reviewer.levels);
   ui.setPractised(progress.answered, total);
   const refreshPoolCount = () => reviewList.setPoolCount(reviewer.pool().length);
   refreshPoolCount();
 
   ui.onDraw(() => {
-    const question = reviewer.next();
+    const question = reviewer.next(ui.selectedLevel());
     if (!question) {
       ui.showMessage(COPY.empty, Status.NONE);
       return;

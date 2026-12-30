@@ -186,6 +186,21 @@ test('createReviewer picks a level then a card, both uniformly', () => {
   assert.equal(reviewer.current.id, '2級|b|乙');
 });
 
+test('next(level) draws only from the chosen level when one is given', () => {
+  const decks = new Map([
+    ['1級', [{ id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }]],
+    ['2級', [{ id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }]],
+  ]);
+  const reviewer = createReviewer({ decks, rnd: () => 0.99 });
+
+  for (let i = 0; i < 5; i += 1) {
+    const question = reviewer.next('2級');
+    assert.equal(question.entry.level, '2級');
+    assert.equal(question.entry.id, '2級|b|乙');
+  }
+  assert.equal(reviewer.next().entry.level, '2級', 'no level still draws across all decks');
+});
+
 test('createReviewer ignores empty sheets', () => {
   const decks = new Map([
     ['1級', []],
@@ -438,6 +453,7 @@ function makeFakeDom() {
     review: fakeElement('review'),
     level: fakeElement('level'),
     meta: fakeElement('meta'),
+    'level-picker': fakeElement('level-picker'),
     'review-open': fakeElement('review-open'),
     'review-dialog': fakeElement('review-dialog'),
     'review-count': fakeElement('review-count'),
@@ -482,6 +498,31 @@ test('ui.render puts the word, the definition and the state in the right places'
     'new',
     'Status keys are NEW and values are new; comparing the wrong side whitens every card',
   );
+});
+
+test('the level picker lists the decks and reports its selection', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  const seen = [];
+  ui.onLevelChange((level) => seen.push(level));
+
+  ui.setLevels(['1級', '2級']);
+  const picker = dom.els['level-picker'];
+  assert.deepEqual(
+    picker.children.map((option) => [option.value, option.textContent]),
+    [['', '全部等級'], ['1級', '1級'], ['2級', '2級']],
+  );
+  assert.equal(ui.selectedLevel(), null);
+
+  picker.value = '2級';
+  picker._listeners.change[0]({ target: picker });
+  assert.equal(ui.selectedLevel(), '2級');
+  assert.deepEqual(seen, ['2級']);
+
+  ui.setReady(false);
+  assert.equal(picker.disabled, true);
+  ui.setReady(true);
+  assert.equal(picker.disabled, false);
 });
 
 test('the speak button unlocks for a card and locks for a message', () => {

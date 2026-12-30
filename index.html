@@ -14,6 +14,10 @@
         <h1>英文單字小幫手</h1>
         <div class="meta-row">
             <p class="meta" id="meta"></p>
+            <label class="level-picker">
+                <span>出題等級</span>
+                <select class="select-control" id="level-picker" disabled></select>
+            </label>
             <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
             <button type="button" class="ghost-btn" id="progress-open" disabled>進度</button>
         </div>
@@ -45,7 +49,7 @@
         </div>
         <div class="review-filter" id="review-filter">
             <label for="review-level">等級</label>
-            <select id="review-level"></select>
+            <select class="select-control" id="review-level"></select>
         </div>
         <p class="review-dialog__empty" id="review-empty" hidden>目前沒有需要複習的單字</p>
         <ul class="review-list" id="review-list"></ul>

@@ -711,6 +711,21 @@ await check('review prefers forgotten cards and the button shows the pool size',
   );
 });
 
+await check('the level picker restricts draws to the chosen level', async () => {
+  const picker = await page.evaluate(() => ({
+    disabled: document.getElementById('level-picker').disabled,
+    values: [...document.getElementById('level-picker').options].map((option) => option.value),
+  }));
+  assert.equal(picker.disabled, false);
+  assert.deepEqual(picker.values, ['', '1級', '2級', '3級', '4級', '5級', '6級']);
+
+  await page.select('#level-picker', '2級');
+  await page.click('#draw');
+  const card = await state();
+  assert.equal(card.level, '2級');
+  await page.select('#level-picker', '');
+});
+
 await check('drawing the next card hides the definition again', async () => {
   await page.click('#draw');
   const first = await state();

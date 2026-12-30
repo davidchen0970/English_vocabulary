@@ -65,9 +65,11 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
       return current;
     },
 
-    next() {
-      const level = pickRandom(levels, rnd);
-      const entry = level ? pickRandom(decks.get(level), rnd) : null;
+    next(level = null) {
+      const chosen = level ? decks.get(level) : null;
+      if (chosen && chosen.length > 0) return asQuestion(pickRandom(chosen, rnd));
+      const pickedLevel = pickRandom(levels, rnd);
+      const entry = pickedLevel ? pickRandom(decks.get(pickedLevel), rnd) : null;
       return asQuestion(entry);
     },
 
