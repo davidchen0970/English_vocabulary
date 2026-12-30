@@ -10,21 +10,31 @@
     --color-heading: #333;
     --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     --tap-target: 44px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 32px;
+    --content-max: 1080px;
 }
 
 body {
     font-family: Arial, sans-serif;
-    margin: 0;
-    padding: 20px;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: var(--space-5);
     text-align: center;
+    max-width: var(--content-max);
 }
 
 h1 {
     color: var(--color-heading);
+    margin: 0 0 var(--space-4);
 }
 
 .btn {
-    padding: 10px 20px;
+    padding: 10px var(--space-5);
     border: none;
     border-radius: 4px;
     margin-top: 10px;
@@ -32,12 +42,20 @@ h1 {
     color: var(--color-text-light);
     font-size: clamp(1rem, 1.5vw, 1.35rem);
     min-height: var(--tap-target);
+    transition: filter 0.15s ease;
 }
 
-.btn--forgot,
-.btn--mixed,
-.btn--known {
-    width: 20vw;
+.btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.btn:active:not(:disabled) {
+    filter: brightness(0.92);
+}
+
+.btn:focus-visible {
+    outline: 3px solid var(--color-heading);
+    outline-offset: 2px;
 }
 
 .btn--forgot {
@@ -54,7 +72,6 @@ h1 {
 }
 
 .btn--draw {
-    width: 35vw;
     background-color: var(--color-draw);
 }
 
@@ -73,21 +90,22 @@ h1 {
 }
 
 .card__word {
-    margin: 0 0 0 0;
+    margin: 0;
     background-color: var(--color-text-light);
-    padding: 20px 20px 0 20px;
-    border-radius: 4px 4px 0px 0px;
+    padding: var(--space-5) var(--space-5) 0;
+    border-radius: 4px 4px 0 0;
     box-shadow: var(--card-shadow);
     font-size: clamp(28px, 4.5vh, 40px);
     height: 40%;
     white-space: pre-line;
+    transition: background-color 0.2s ease;
 }
 
 .card__translation {
-    margin: 0 0 20px 0;
+    margin: 0 0 var(--space-5);
     background-color: var(--color-translation);
-    padding: 20px 20px 20px 20px;
-    border-radius: 0px 0px 4px 4px;
+    padding: var(--space-5);
+    border-radius: 0 0 4px 4px;
     box-shadow: var(--card-shadow);
     font-size: clamp(18px, 3.2vh, 28px);
 }
@@ -110,7 +128,16 @@ h1 {
 
 .buttons {
     position: fixed;
+    left: 0;
+    right: 0;
     bottom: 2vh;
+    display: grid;
+    grid-template-columns: 20fr 20fr 20fr 35fr;
+    gap: var(--space-2);
+    padding: 0 var(--space-5);
+    max-width: var(--content-max);
+    margin: 0 auto;
+    box-sizing: border-box;
 }
 
 @media (max-width: 639px) {
@@ -119,34 +146,30 @@ h1 {
     }
 
     .buttons {
-        left: 0;
-        right: 0;
-        display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        padding: 0 12px;
+        padding: 0 var(--space-3);
     }
 
     .btn {
         margin-top: 0;
-        padding-left: 12px;
-        padding-right: 12px;
-    }
-
-    .btn--forgot,
-    .btn--mixed,
-    .btn--known {
-        width: auto;
+        padding-left: var(--space-3);
+        padding-right: var(--space-3);
     }
 
     .btn--draw {
         grid-column: 1 / -1;
-        width: auto;
     }
 }
 
 @media (max-height: 520px) {
     .card {
         height: 50vh;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn,
+    .card__word {
+        transition: none;
     }
 }

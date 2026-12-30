@@ -103,6 +103,7 @@ const EXPECTED_BG = {};
 
 const page = await browser.newPage();
 await page.setViewport({ width: 900, height: 700 });
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 
 const consoleErrors = [];
 const pageErrors = [];
@@ -261,6 +262,16 @@ await check('the layout holds from 320px to 1440px wide', async () => {
     await page.screenshot({ path: join(OUT_DIR, `layout-${width}x${height}.png`) });
   }
   await page.setViewport({ width: 900, height: 700 });
+});
+
+await check('reduced motion turns transitions off', async () => {
+  const durations = await page.evaluate(() =>
+    [...document.querySelectorAll('.btn, .card__word')].map(
+      (el) => getComputedStyle(el).transitionDuration,
+    ),
+  );
+  assert.ok(durations.length > 0);
+  assert.ok(durations.every((value) => value === '0s'), `still transitioning: ${durations.join(', ')}`);
 });
 
 await check('the draw button is disabled until data is ready (old timing bug)', async () => {
