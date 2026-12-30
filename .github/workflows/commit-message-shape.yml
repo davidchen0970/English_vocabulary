@@ -1,0 +1,58 @@
+name: Commit Message Shape
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  shape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Work out which commits this change introduces
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [ -n "${BASE_REF}" ] && git rev-parse -q --verify "origin/${BASE_REF}^{commit}" >/dev/null; then
+            base="$(git rev-parse "origin/${BASE_REF}")"
+          elif [ -n "${BEFORE}" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            base="${BEFORE}"
+          fi
+
+          if [ -n "${base}" ]; then
+            git rev-list "${base}..HEAD" > commits.txt
+          else
+            git rev-list HEAD --not --remotes=origin > commits.txt
+          fi
+          echo "checking $(wc -l < commits.txt) commit message(s)"
+
+      - name: Check each message
+        run: |
+          set -u
+          failed=0
+          while read -r sha; do
+            [ -n "${sha}" ] || continue
+            if [ "$(git rev-list --no-walk --count --merges "${sha}")" != "0" ]; then
+              echo "skip merge commit ${sha:0:7}"
+              continue
+            fi
+            git log -1 --format=%B "${sha}" > message.txt
+            if ! python3 scripts/check_commit_msg.py message.txt; then
+              echo "rejected: $(git log -1 --format='%h %s' "${sha}")"
+              failed=1
+            fi
+          done < commits.txt
+          exit "${failed}"

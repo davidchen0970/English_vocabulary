@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CHECKER="${HOOK_DIR}/../check_commit_msg.py"
+
+if [ ! -f "${CHECKER}" ]; then
+    echo "commit-msg: cannot find ${CHECKER}, skipping the check" >&2
+    exit 0
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "commit-msg: no python3 on this machine, skipping the commit message check" >&2
+    exit 0
+fi
+
+exec python3 "${CHECKER}" "$1"
