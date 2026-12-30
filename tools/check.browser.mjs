@@ -142,6 +142,26 @@ const cssColor = (variable) =>
     return value;
   }, variable);
 
+const channels = (value) => value.match(/\d+/g).slice(0, 3).map(Number);
+const linear = (value) => {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = (rgb) => {
+  const [r, g, b] = rgb.map(linear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrastRatio = (foreground, background) => {
+  const [light, dark] = [luminance(channels(foreground)), luminance(channels(background))].sort(
+    (a, b) => b - a,
+  );
+  return (light + 0.05) / (dark + 0.05);
+};
+const isLargeText = (size, weight) => {
+  const px = parseFloat(size);
+  return px >= 24 || (px >= 18.66 && Number(weight) >= 700);
+};
+
 const REGION = /cjk(kr|cn|sc|tc|hk|jp)/i;
 const TRADITIONAL_REGIONS = new Set(['tc', 'hk']);
 const FOREIGN_REGIONS = new Set(['jp', 'kr', 'sc', 'cn']);
@@ -327,6 +347,42 @@ await check('a rating is written to localStorage', async () => {
     /^\d級\|[^|]+\|.+$/,
     `the key should be level|word|definition so part-of-speech siblings do not collide: ${entries[0][0]}`,
   );
+});
+
+await check('text clears the contrast bar on every button and card state', async () => {
+  const failures = [];
+  const measure = async (label) => {
+    const pairs = await page.evaluate(() => {
+      const snapshot = (el) => {
+        const s = getComputedStyle(el);
+        return {
+          name: el.id || el.className,
+          color: s.color,
+          background: s.backgroundColor,
+          size: s.fontSize,
+          weight: s.fontWeight,
+        };
+      };
+      return [
+        ...[...document.querySelectorAll('.btn:not(:disabled)')].map(snapshot),
+        snapshot(document.querySelector('.card__word')),
+        snapshot(document.querySelector('.card__translation')),
+      ];
+    });
+    for (const p of pairs) {
+      const ratio = contrastRatio(p.color, p.background);
+      const minimum = isLargeText(p.size, p.weight) ? 3 : 4.5;
+      if (ratio < minimum) {
+        failures.push(`${label} ${p.name}: ${ratio.toFixed(2)} < ${minimum} (${p.color} on ${p.background})`);
+      }
+    }
+  };
+  await measure('new');
+  for (const status of ['forgot', 'mixed', 'known']) {
+    await page.click(`[data-status="${status}"]`);
+    await measure(status);
+  }
+  assert.deepEqual(failures, []);
 });
 
 await check('progress survives a reload', async () => {
