@@ -1,0 +1,269 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+import { readFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+
+function dirnameOf(url) {
+  return fileURLToPath(new URL('..', url));
+}
+
+const ROOT = resolve(dirnameOf(import.meta.url));
+const OUT_DIR = process.argv[2] ?? join(tmpdir(), 'english-vocabulary-shots');
+
+let passed = 0;
+const failures = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    failures.push(`${name}: ${error.message}`);
+    console.log(`  FAIL ${name}\n       ${error.message}`);
+  }
+}
+
+async function loadPuppeteer() {
+  const attempts = ['puppeteer-core'];
+  for (const dir of (process.env.NODE_PATH ?? '').split(':').filter(Boolean)) {
+    const pkgDir = join(dir, 'puppeteer-core');
+    try {
+      const pkg = JSON.parse(await readFile(join(pkgDir, 'package.json'), 'utf8'));
+      const entry = pkg.exports?.['.']?.import ?? pkg.module ?? pkg.main;
+      if (entry) attempts.push(pathToFileURL(resolve(pkgDir, entry)).href);
+    } catch {
+
+    }
+  }
+
+  for (const specifier of attempts) {
+    try {
+      const module = await import(specifier);
+      const api = module.launch ? module : module.default;
+      if (api?.launch) return api;
+    } catch {
+
+    }
+  }
+  return null;
+}
+
+const puppeteer = await loadPuppeteer();
+if (!puppeteer) {
+  console.log('skipping browser verification: puppeteer-core not found');
+  console.log('  NODE_PATH=<dir with node_modules> npm run check:browser');
+  process.exit(0);
+}
+
+const CHROME =
+  process.env.CHROME_PATH ??
+  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(Boolean);
+
+if (!CHROME) {
+  console.log('skipping browser verification: no Chrome found (set CHROME_PATH to one)');
+  process.exit(0);
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.xls': 'application/vnd.ms-excel',
+};
+
+const server = createServer(async (request, response) => {
+  const path = request.url.split('?')[0];
+  const file = path === '/' ? '/index.html' : decodeURIComponent(path);
+  try {
+    const body = await readFile(join(ROOT, file.replace(/^\/+/, '')));
+    response.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' });
+    response.end(body);
+  } catch {
+    response.writeHead(404, { 'Content-Type': 'text/plain' });
+    response.end('not found');
+  }
+});
+
+await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+await mkdir(OUT_DIR, { recursive: true });
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: true,
+  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+});
+
+const EXPECTED_BG = {
+  new: 'rgb(128, 128, 128)',
+  forgot: 'rgb(209, 29, 29)',
+  mixed: 'rgb(245, 222, 18)',
+  known: 'rgb(76, 175, 80)',
+};
+
+const page = await browser.newPage();
+await page.setViewport({ width: 900, height: 700 });
+
+const consoleErrors = [];
+const pageErrors = [];
+page.on('console', (message) => {
+  if (message.type() === 'error') consoleErrors.push(message.text());
+});
+page.on('pageerror', (error) => pageErrors.push(String(error)));
+
+const state = () =>
+  page.evaluate(() => ({
+    status: document.getElementById('card')?.dataset.status ?? null,
+    word: document.getElementById('word')?.textContent ?? null,
+    translation: document.getElementById('translation')?.textContent ?? null,
+    wordColor: getComputedStyle(document.querySelector('.card__word')).backgroundColor,
+    drawDisabled: document.getElementById('draw')?.disabled ?? null,
+    progress: (() => {
+      try {
+        return JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}');
+      } catch {
+        return {};
+      }
+    })(),
+    hasXlsx: typeof globalThis.XLSX === 'object',
+  }));
+
+const shot = (name) => page.screenshot({ path: join(OUT_DIR, `${name}.png`) });
+
+await page.evaluateOnNewDocument(() => {
+  window.__probe = { drawDisabled: null, message: null };
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('draw');
+    window.__probe.drawDisabled = button ? button.disabled : null;
+    window.__probe.message = document.getElementById('word')?.textContent ?? null;
+  });
+});
+
+console.log(`\nbrowser verification (${CHROME})`);
+
+let dataReady = false;
+await check('the page loads without a console error', async () => {
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  assert.equal(pageErrors.length, 0, `uncaught exception: ${pageErrors.join(' | ')}`);
+});
+
+await check('XLSX arrived from the CDN', async () => {
+  const { hasXlsx } = await state();
+  dataReady = hasXlsx;
+  assert.ok(hasXlsx, 'nothing below means anything without the workbook; check the network');
+});
+
+if (!dataReady) {
+
+  await browser.close();
+  server.close();
+  console.log('\ncould not load the word list (CDN unreachable?), stopping browser verification');
+  process.exit(1);
+}
+
+await check('the draw button is disabled until data is ready (old timing bug)', async () => {
+  const probe = await page.evaluate(() => window.__probe);
+  assert.equal(
+    probe.drawDisabled,
+    true,
+    `the button should be disabled at DOMContentLoaded, was ${probe.drawDisabled}`,
+  );
+
+  assert.match(probe.message ?? '', /載入中/, `expected the loading notice, saw: ${probe.message}`);
+});
+
+await check('the button unlocks once loaded and reports the card count', async () => {
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+  const ready = await state();
+  assert.match(ready.word ?? '', /8798/, `expected the parsed card count, saw: ${ready.word}`);
+  await shot('01-ready');
+});
+
+let drawn = null;
+await check('drawing shows a card, and an unanswered one is grey', async () => {
+  await page.click('#draw');
+  drawn = await state();
+
+  assert.ok(drawn.word?.length > 1, `the word slot is empty: ${JSON.stringify(drawn)}`);
+  assert.ok(drawn.translation?.includes('('), `the definition does not look split: ${drawn.translation}`);
+  assert.equal(drawn.status, 'new');
+  assert.equal(drawn.wordColor, EXPECTED_BG.new, 'an unanswered card should be grey');
+  await shot('02-drawn');
+});
+
+await check('the three rating buttons really change the colour (they used to be dead)', async () => {
+  for (const [status, button] of [
+    ['forgot', '[data-status="forgot"]'],
+    ['mixed', '[data-status="mixed"]'],
+    ['known', '[data-status="known"]'],
+  ]) {
+    await page.click(button);
+    const after = await state();
+    assert.equal(after.status, status, `${button} did not change data-status`);
+    assert.equal(after.wordColor, EXPECTED_BG[status], `${button} did not pick up the colour in style.css`);
+    assert.equal(after.word, drawn.word, 'scoring must not swap the card out');
+    await shot(`03-rate-${status}`);
+  }
+});
+
+await check('a rating is written to localStorage', async () => {
+
+  await page.waitForFunction(() => Boolean(localStorage.getItem('eng-vocab.progress.v1')), {
+    timeout: 5000,
+  });
+  const after = await state();
+  const entries = Object.entries(after.progress);
+  assert.equal(entries.length, 1, `expected exactly one record, found ${entries.length}`);
+  assert.equal(entries[0][1], 'known');
+  assert.match(
+    entries[0][0],
+    /^\d級\|[^|]+\|.+$/,
+    `the key should be level|word|definition so part-of-speech siblings do not collide: ${entries[0][0]}`,
+  );
+});
+
+await check('progress survives a reload', async () => {
+  const before = Object.keys((await state()).progress)[0];
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+  const after = await state();
+  assert.equal(after.progress[before], 'known', 'the last answer should still be there after a reload');
+});
+
+await check('rating before any draw does not break anything', async () => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+  await page.click('[data-status="forgot"]');
+
+  const fresh = await state();
+  assert.equal(Object.keys(fresh.progress).length, 0, 'nothing was drawn, so nothing should be stored');
+  assert.equal(fresh.translation, '', 'a notice should not leave the previous definition on screen');
+  await shot('04-rate-without-draw');
+});
+
+await check('no uncaught exception anywhere in the run', async () => {
+  assert.equal(pageErrors.length, 0, pageErrors.join(' | '));
+  const ignorable = (text) => /favicon|Failed to load resource/i.test(text);
+  assert.deepEqual(consoleErrors.filter((text) => !ignorable(text)), []);
+});
+
+await browser.close();
+server.close();
+
+console.log(`\n${passed} checks passed; screenshots in ${OUT_DIR}`);
+if (failures.length > 0) {
+  failures.forEach((failure) => console.log(`  x ${failure}`));
+  process.exit(1);
+}

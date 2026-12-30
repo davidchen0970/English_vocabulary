@@ -1,26 +1,28 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-Hant">
 
 <head>
+    <meta charset="utf-8">
     <title>英文單字小幫手</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
-    <script src="./script.js"></script>
 </head>
 
 <body>
     <h1>英文單字小幫手</h1>
-    <div class="main_block">
-        <p id="result"></p>
-        <p id="chinese_vacu"></p>
+    <div class="card" id="card" data-status="none">
+        <p class="card__word" id="word"></p>
+        <p class="card__translation" id="translation"></p>
     </div>
+
     <div class="buttons">
-        <button class="btn-f">忘記了</button>
-        <button class="btn-s">還可以</button>
-        <button class="btn-r">我記得!</button>
-        <input type="button" value="隨機選一個" onclick="getItem();" class="btn-a">
+        <button type="button" class="btn btn--forgot" data-status="forgot">忘記了</button>
+        <button type="button" class="btn btn--mixed" data-status="mixed">還可以</button>
+        <button type="button" class="btn btn--known" data-status="known">我記得!</button>
+        <button type="button" class="btn btn--draw" id="draw" disabled>隨機選一個</button>
     </div>
+    <script type="module" src="./js/main.js"></script>
 </body>
 
 </html>
-<!-- TODO : 加上朗讀，改案件太小的問題，加上等級  -->
+<!-- TODO: text-to-speech for the word, larger tap targets on phones, and a level picker. -->

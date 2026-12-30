@@ -1,0 +1,603 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+import { Status, RATINGS, pickRandom, createReviewer } from '../js/review.js';
+import { createUi } from '../js/ui.js';
+import {
+  parseCell,
+  parseWorkbook,
+  fetchDecks,
+  createProgressStore,
+  removeLegacyRecords,
+  LEGACY_KEYS,
+} from '../js/store.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (relative) => readFileSync(join(ROOT, relative), 'utf8');
+
+let passed = 0;
+const failures = [];
+
+function test(name, fn) {
+  try {
+    const result = fn();
+    if (result instanceof Promise) throw new Error('test() takes a synchronous function; use asyncTest()');
+    passed += 1;
+  } catch (error) {
+    failures.push(`${name}: ${error.message}`);
+  }
+}
+
+const asyncTests = [];
+function asyncTest(name, fn) {
+  asyncTests.push({ name, fn });
+}
+
+function fakeXlsx(rowsBySheet) {
+  return {
+    XLSX: {
+      utils: {
+        sheet_to_json: (sheet) => sheet.rows,
+      },
+    },
+    workbook: {
+      SheetNames: Object.keys(rowsBySheet),
+      Sheets: rowsBySheet,
+    },
+  };
+}
+
+function withQuietWarnings(fn) {
+  const original = console.warn;
+  const seen = [];
+  console.warn = (...args) => seen.push(args.map(String).join(' '));
+  try {
+    const result = fn();
+    if (result instanceof Promise) throw new Error('withQuietWarnings only wraps synchronous code');
+    return { result, warnings: seen };
+  } finally {
+    console.warn = original;
+  }
+}
+
+class FakeStorage {
+  constructor({ throwOnRead = false, throwOnWrite = false } = {}) {
+    this.map = new Map();
+    this.throwOnRead = throwOnRead;
+    this.throwOnWrite = throwOnWrite;
+  }
+
+  getItem(key) {
+    if (this.throwOnRead) throw new Error('SecurityError');
+    return this.map.has(key) ? this.map.get(key) : null;
+  }
+
+  setItem(key, value) {
+    if (this.throwOnWrite) throw new Error('QuotaExceededError');
+    this.map.set(key, String(value));
+  }
+
+  removeItem(key) {
+    this.map.delete(key);
+  }
+}
+
+test('parseCell splits a normal cell into word and definition', () => {
+  assert.deepEqual(parseCell('able@(adj.4)能;有能力的'), { en: 'able', zh: '(adj.4)能;有能力的' });
+});
+
+test('parseCell separates on the first @ only', () => {
+  assert.deepEqual(parseCell('a@b@c'), { en: 'a', zh: 'b@c' });
+});
+
+test('parseCell returns null on junk instead of throwing', () => {
+  assert.equal(parseCell(undefined), null);
+  assert.equal(parseCell(null), null);
+  assert.equal(parseCell(123), null);
+  assert.equal(parseCell('no separator here'), null);
+  assert.equal(parseCell('@definition but no word'), null);
+  assert.equal(parseCell('   '), null);
+});
+
+test('parseCell trims the cell', () => {
+  assert.deepEqual(parseCell('  able  @(adj)能 '), { en: 'able', zh: '(adj)能' });
+});
+
+test('parseWorkbook takes levels from sheet names, not a hard-coded six', () => {
+  const { XLSX, workbook } = fakeXlsx({
+    '1級': { rows: [['able@(adj)能'], ['bad row'], [undefined], ['zero@零']] },
+    '7級': { rows: [['zebra@(n)斑馬']] },
+  });
+  const skipped = [];
+  const decks = parseWorkbook(workbook, { XLSX }, (info) => skipped.push(info));
+
+  assert.deepEqual([...decks.keys()], ['1級', '7級']);
+  assert.equal(decks.get('1級').length, 2, 'the two malformed rows should be skipped');
+  assert.equal(decks.get('7級').length, 1);
+  assert.equal(skipped.length, 2);
+  assert.deepEqual(skipped[0], { reason: 'malformed', sheet: '1級', row: 2, raw: 'bad row' });
+});
+
+test('a parsed card carries an id usable as a progress key', () => {
+  const { XLSX, workbook } = fakeXlsx({ '1級': { rows: [['able@(adj)能']] } });
+  const [entry] = parseWorkbook(workbook, { XLSX }).get('1級');
+  assert.deepEqual(entry, { id: '1級|able|(adj)能', level: '1級', en: 'able', zh: '(adj)能' });
+});
+
+test('same spelling with another part of speech stays a separate card', () => {
+
+  const { XLSX, workbook } = fakeXlsx({
+    '1級': {
+      rows: [
+        ['above@(adj.5)上文的,前述的'],
+        ['above@(adv.5)在上面;在上文;更高'],
+        ['above@(prep.5)在…之上'],
+      ],
+    },
+  });
+  const entries = parseWorkbook(workbook, { XLSX }).get('1級');
+
+  assert.equal(entries.length, 3, 'de-duplicating part-of-speech variants loses a quarter of the words');
+  assert.equal(new Set(entries.map((e) => e.id)).size, 3, 'colliding ids make one rating mark its siblings known');
+  assert.equal(new Set(entries.map((e) => e.en)).size, 1);
+});
+
+test('only a fully identical row counts as a duplicate, across levels never', () => {
+  const { XLSX, workbook } = fakeXlsx({
+    '1級': { rows: [['able@(adj)能'], ['able@(adj)能'], ['able@(n)能力']] },
+    '2級': { rows: [['able@(adj)能']] },
+  });
+  const skipped = [];
+  const decks = parseWorkbook(workbook, { XLSX }, (info) => skipped.push(info));
+
+  assert.equal(decks.get('1級').length, 2, 'same level, word and definition is the only real duplicate');
+  assert.equal(decks.get('2級').length, 1, 'the same word at another level is its own card');
+  assert.deepEqual(skipped.map((s) => s.reason), ['duplicate']);
+});
+
+test('pickRandom: empty input gives null, rnd near 1 stays in range', () => {
+  assert.equal(pickRandom([], () => 0.5), null);
+  assert.equal(pickRandom(null, () => 0.5), null);
+  const items = ['a', 'b', 'c'];
+  assert.equal(pickRandom(items, () => 0), 'a');
+  assert.equal(pickRandom(items, () => 0.999999), 'c');
+  assert.equal(items.length, 3, 'pickRandom must not modify the array it was given');
+});
+
+test('createReviewer picks a level then a card, both uniformly', () => {
+  const decks = new Map([
+    ['1級', [{ id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }]],
+    ['2級', [{ id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }]],
+  ]);
+
+  const reviewer = createReviewer({ decks, rnd: () => 0.9 });
+  const question = reviewer.next();
+
+  assert.equal(question.entry.level, '2級');
+  assert.equal(question.status, Status.NEW, 'an unanswered card should be NEW (grey)');
+  assert.equal(reviewer.current.id, '2級|b|乙');
+});
+
+test('createReviewer ignores empty sheets', () => {
+  const decks = new Map([
+    ['1級', []],
+    ['2級', [{ id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }]],
+  ]);
+  const reviewer = createReviewer({ decks, rnd: () => 0 });
+
+  assert.deepEqual([...reviewer.levels], ['2級']);
+  assert.equal(reviewer.next().entry.level, '2級');
+});
+
+test('next() returns null with nothing to draw instead of throwing', () => {
+  const reviewer = createReviewer({ decks: new Map(), rnd: () => 0 });
+  assert.equal(reviewer.next(), null);
+  assert.equal(reviewer.current, null);
+});
+
+test('rating really writes (the old page bound no handler at all)', () => {
+  const decks = new Map([['1級', [{ id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }]]]);
+  const storage = new Map();
+  const progress = {
+    get: (id) => storage.get(id) ?? null,
+    set: (id, status) => storage.set(id, status),
+  };
+  const reviewer = createReviewer({ decks, progress, rnd: () => 0 });
+
+  reviewer.next();
+  for (const rating of RATINGS) {
+    assert.equal(reviewer.rate(rating.status), rating.status);
+    assert.equal(storage.get('1級|a|甲'), rating.status);
+  }
+});
+
+test('rate rejects unknown statuses and refuses to score before a draw', () => {
+  const decks = new Map([['1級', [{ id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }]]]);
+  const progress = new Map();
+  const reviewer = createReviewer({ decks, progress, rnd: () => 0 });
+
+  assert.equal(reviewer.rate(Status.KNOWN), null, 'rating before a draw must be a no-op');
+  reviewer.next();
+  assert.equal(reviewer.rate('not-a-status'), null, 'an unrecognised status must be refused');
+  assert.equal(progress.size, 0);
+});
+
+test('drawing a card that was answered before shows its stored status', () => {
+  const entry = { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' };
+  const progress = new Map([[entry.id, Status.KNOWN]]);
+  const reviewer = createReviewer({ decks: new Map([['1級', [entry]]]), progress, rnd: () => 0 });
+
+  assert.equal(reviewer.next().status, Status.KNOWN);
+});
+
+test('an unreadable stored status falls back to NEW instead of painting junk', () => {
+  const entry = { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' };
+  const reviewer = createReviewer({
+    decks: new Map([['1級', [entry]]]),
+    progress: { get: () => 'the legacy number 5' },
+    rnd: () => 0,
+  });
+
+  assert.equal(reviewer.next().status, Status.NEW);
+});
+
+test('the rating list matches Status and the on-screen button order', () => {
+
+  assert.deepEqual(RATINGS.map((r) => r.label), ['忘記了', '還可以', '我記得!']);
+  RATINGS.forEach((r) => assert.ok(Object.values(Status).includes(r.status)));
+});
+
+function fakeElement(id) {
+  return {
+    id,
+    dataset: {},
+    textContent: '',
+    title: '',
+    disabled: false,
+    _listeners: {},
+    addEventListener(type, handler) {
+      (this._listeners[type] ??= []).push(handler);
+    },
+    click() {
+      (this._listeners.click ?? []).forEach((handler) => handler({ target: this }));
+    },
+  };
+}
+
+function makeFakeDom() {
+  const els = {
+    card: fakeElement('card'),
+    word: fakeElement('word'),
+    translation: fakeElement('translation'),
+    draw: fakeElement('draw'),
+  };
+  const ratings = ['forgot', 'mixed', 'known'].map((status) => {
+    const element = fakeElement(`rate-${status}`);
+    element.dataset.status = status;
+    return element;
+  });
+  return {
+    els,
+    ratings,
+    getElementById: (id) => els[id] ?? null,
+    querySelectorAll: (selector) => (selector === '[data-status]' ? ratings : []),
+  };
+}
+
+test('ui.render puts the word, the definition and the state in the right places', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'above', zh: '(adj.5)上文的' }, status: Status.NEW });
+
+  assert.equal(dom.els.word.textContent, 'above');
+  assert.equal(dom.els.translation.textContent, '(adj.5)上文的');
+  assert.equal(
+    dom.els.card.dataset.status,
+    'new',
+    'Status keys are NEW and values are new; comparing the wrong side whitens every card',
+  );
+});
+
+test('ui.paint changes the state and leaves the text alone', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'above', zh: '(adj.5)上文的' }, status: Status.NEW });
+  ui.paint(Status.KNOWN);
+
+  assert.equal(dom.els.card.dataset.status, 'known');
+  assert.equal(dom.els.word.textContent, 'above', 'scoring must not clear the card');
+});
+
+test('an unrecognised status degrades to none instead of leaving a dirty attribute', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: 'NEW' });
+
+  assert.equal(dom.els.card.dataset.status, Status.NONE, 'a key (NEW) was passed where a value (new) belongs');
+});
+
+test('ui.showMessage reuses the word slot and clears the definition', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: Status.KNOWN });
+  ui.showMessage('單字表載入中…');
+
+  assert.equal(dom.els.word.textContent, '單字表載入中…');
+  assert.equal(dom.els.translation.textContent, '');
+  assert.equal(dom.els.card.dataset.status, Status.NONE);
+});
+
+test('the three rating buttons deliver their status when clicked', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  const seen = [];
+  ui.onRate((status) => seen.push(status));
+  dom.ratings.forEach((button) => button.click());
+
+  assert.deepEqual(seen, ['forgot', 'mixed', 'known']);
+});
+
+test('setReady drives the disabled flag; the persistence note lands on title', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.setReady(false);
+  assert.equal(dom.els.draw.disabled, true);
+  ui.setReady(true);
+  assert.equal(dom.els.draw.disabled, false);
+  ui.notePersistenceUnavailable();
+
+  assert.match(dom.els.draw.title, /無法保存/);
+});
+
+test('a page missing a required element fails loudly instead of silently', () => {
+  const dom = makeFakeDom();
+  dom.getElementById = (id) => (id === 'word' ? null : dom.els[id] ?? null);
+  assert.throws(() => createUi(dom), /missing required elements/);
+});
+
+test('createProgressStore works with nothing stored yet', () => {
+  const store = createProgressStore(new FakeStorage());
+  assert.equal(store.get('anything'), null);
+  assert.equal(store.persistent, true);
+});
+
+asyncTest('unreadable saved progress is dropped without switching storing off', async () => {
+  const storage = new FakeStorage();
+  storage.setItem('eng-vocab.progress.v1', '{ this is not JSON');
+
+  const { warnings } = withQuietWarnings(() => {
+    const store = createProgressStore(storage);
+    assert.equal(store.persistent, true, 'bad old data must not stop all future saving');
+    store.set('1級|a|(adj)能', Status.FORGOT);
+  });
+  assert.ok(warnings.some((w) => w.includes('unreadable')), 'dropping data should be said out loud');
+
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.deepEqual(
+    JSON.parse(storage.getItem('eng-vocab.progress.v1')),
+    { '1級|a|(adj)能': 'forgot' },
+    'answers after the unreadable record still have to be written',
+  );
+
+  storage.setItem('eng-vocab.progress.v1', JSON.stringify({ good: 'known', bad: 5, worse: 'x' }));
+  const store = createProgressStore(storage);
+  assert.equal(store.get('good'), Status.KNOWN);
+  assert.equal(store.get('bad'), null, 'the legacy format stored 0/1/2/4/5, which is not a status');
+  assert.equal(store.get('worse'), null);
+});
+
+asyncTest('createProgressStore degrades to memory when localStorage throws', async () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args.map(String).join(' '));
+  try {
+    const readable = createProgressStore(new FakeStorage({ throwOnRead: true }));
+    assert.equal(readable.persistent, false);
+    readable.set('1級|a|(adj)能', Status.FORGOT);
+    assert.equal(readable.get('1級|a|(adj)能'), Status.FORGOT, 'studiting has to work even when saving cannot');
+
+    const writable = createProgressStore(new FakeStorage({ throwOnWrite: true }));
+    writable.set('1級|a|(adj)能', Status.KNOWN);
+    assert.equal(writable.persistent, true);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(writable.persistent, false, 'once a write fails, stop claiming it was saved');
+    assert.equal(writable.get('1級|a|(adj)能'), Status.KNOWN);
+    assert.ok(warnings.some((w) => w.includes('QuotaExceededError')), 'the reason should be kept');
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('createProgressStore survives having no localStorage at all', () => {
+  const store = createProgressStore(undefined);
+  assert.equal(store.persistent, false);
+  store.set('x', Status.MIXED);
+  assert.equal(store.get('x'), Status.MIXED);
+});
+
+asyncTest('createProgressStore flushes answers to storage on a debounce', async () => {
+  const storage = new FakeStorage();
+  const store = createProgressStore(storage);
+  store.set('1級|a|甲', Status.FORGOT);
+  store.set('1級|b|乙', Status.KNOWN);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+
+  assert.deepEqual(
+    JSON.parse(storage.getItem('eng-vocab.progress.v1')),
+    { '1級|a|甲': 'forgot', '1級|b|乙': 'known' },
+  );
+
+  assert.equal(createProgressStore(storage).get('1級|a|甲'), Status.FORGOT);
+});
+
+test('removeLegacyRecords clears the whole-sheet keys the old code wrote', () => {
+  const storage = new FakeStorage();
+  LEGACY_KEYS.forEach((key) => storage.setItem(key, ' huge json blob '));
+  removeLegacyRecords(storage);
+
+  assert.equal(storage.map.size, 0);
+  assert.doesNotThrow(() => removeLegacyRecords(undefined));
+});
+
+asyncTest('fetchDecks handles an HTTP error, a missing XLSX and an empty file', async () => {
+  const { XLSX, workbook } = fakeXlsx({ '1級': { rows: [] } });
+  XLSX.read = () => workbook;
+
+  await assert.rejects(
+    () => fetchDecks({ fetchImpl: async () => ({ ok: true }), XLSX: undefined }),
+    /XLSX/,
+  );
+  await assert.rejects(
+    () => fetchDecks({ fetchImpl: async () => ({ ok: false, status: 404 }), XLSX }),
+    /HTTP 404/,
+  );
+  await assert.rejects(() => fetchDecks({ fetchImpl: null, XLSX }), /fetch/);
+
+  const emptyFetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) });
+  await assert.rejects(() => fetchDecks({ fetchImpl: emptyFetch, XLSX }), /no readable/);
+});
+
+asyncTest('fetchDecks returns parsed cards on the happy path', async () => {
+  const { XLSX, workbook } = fakeXlsx({ '1級': { rows: [['able@(adj)能']] } });
+  XLSX.read = () => workbook;
+
+  const decks = await fetchDecks({
+    url: './x.xls',
+    XLSX,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => new Uint8Array(0) }),
+  });
+
+  assert.equal(decks.get('1級')[0].en, 'able');
+});
+
+const html = read('index.html');
+const css = read('style.css');
+const jsSources = ['js/review.js', 'js/store.js', 'js/ui.js', 'js/main.js'];
+const jsAll = jsSources.map(read).join('\n');
+
+const jsCode = jsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const statusValues = Object.values(Status);
+
+test('every local file index.html references exists', () => {
+  const refs = [...html.matchAll(/(?:src|href)="(?!https?:)([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(refs.length >= 2, `expected style.css and js/main.js, found ${refs.length} references`);
+  refs.forEach((ref) => assert.doesNotThrow(() => read(ref), `index.html points at a missing ${ref}`));
+});
+
+test('every id the JS looks up exists in the HTML', () => {
+  const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const table = jsAll.match(/const ELEMENT_IDS = \{([\s\S]*?)\};/);
+  assert.ok(table, 'ui.js should keep its ids in the ELEMENT_IDS table');
+
+  const wanted = [...table[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(wanted.length >= 4, `expected card/word/translation/draw, found ${wanted.length}`);
+  wanted.forEach((id) => assert.ok(htmlIds.has(id), `ui.js wants #${id} but index.html has no such id`));
+
+  [...jsAll.matchAll(/getElementById\('([^']+)'\)/g)]
+    .map((m) => m[1])
+    .forEach((id) => assert.ok(htmlIds.has(id), `JS reads #${id}, which index.html does not have`));
+});
+
+test('every data-status in the HTML is a status the code knows', () => {
+  const used = [...html.matchAll(/data-status="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(used.length >= 3, 'all three rating buttons need a data-status');
+  used.forEach((value) => assert.ok(statusValues.includes(value), `index.html has unknown data-status="${value}"`));
+});
+
+test('every CSS data-status selector is real, and every rateable one has a colour', () => {
+  const styled = new Set([...css.matchAll(/\[data-status="([^"]+)"\]/g)].map((m) => m[1]));
+  [...styled].forEach((value) =>
+    assert.ok(statusValues.includes(value), `style.css has an unknown [data-status="${value}"]`),
+  );
+  RATINGS.forEach(({ status }) =>
+    assert.ok(styled.has(status), `${status} can be reached by a button but style.css gives it no colour`),
+  );
+});
+
+test('JavaScript no longer decides colours', () => {
+  assert.doesNotMatch(jsCode, /#[0-9a-fA-F]{3,6}\b/, 'no hex colours belong in js/');
+  assert.doesNotMatch(jsCode, /style\.backgroundColor/, 'no inline styling from JavaScript');
+  assert.doesNotMatch(jsCode, /innerHTML/, 'card text comes from a data file, so use textContent');
+});
+
+test('the superseded scripts are gone and are not double-loaded', () => {
+  assert.doesNotMatch(html, /script\.js/, 'index.html still references the old script.js');
+  assert.doesNotMatch(html, /onclick=/, 'no inline onclick handlers');
+  let exists = true;
+  try {
+    read('script.js');
+  } catch {
+    exists = false;
+  }
+  assert.equal(exists, false, 'js/main.js replaced script.js; the old file should be git rm-ed');
+});
+
+test('a Chinese page declares its charset', () => {
+  assert.match(html, /<meta charset="utf-8">/i);
+});
+
+test('the draw button starts disabled and is enabled once data is ready', () => {
+  assert.match(html, /id="draw"[^>]*disabled/, 'the draw button should start disabled in index.html');
+  assert.match(jsAll, /setReady\(true\)/, 'main.js should enable it after the word list arrives');
+});
+
+asyncTest('the real senior_7000.xls parses through the same path', async () => {
+  let XLSX;
+  try {
+    XLSX = createRequire(import.meta.url)('xlsx');
+  } catch {
+    console.log('   (skipping the real-data test: no xlsx package; point NODE_PATH at one to run it)');
+    return;
+  }
+  const fs = await import('node:fs/promises');
+  const bytes = await fs.readFile(join(ROOT, 'senior_7000.xls'));
+  const workbook = XLSX.read(bytes, { type: 'buffer' });
+  const decks = parseWorkbook(workbook, { XLSX });
+
+  assert.deepEqual([...decks.keys()], ['1級', '2級', '3級', '4級', '5級', '6級']);
+  const all = [...decks.values()].flat();
+
+  assert.equal(all.length, 8798, 'dropping part-of-speech variants as duplicates loses a quarter');
+  assert.equal(new Set(all.map((e) => e.id)).size, all.length, 'ids must be unique');
+
+  const perHeadword = new Map();
+  all.forEach((e) => {
+    const key = `${e.level}|${e.en}`;
+    perHeadword.set(key, (perHeadword.get(key) ?? 0) + 1);
+  });
+  const variants = [...perHeadword.values()].filter((n) => n > 1);
+  assert.ok(variants.length > 400, `${variants.length} headwords have part-of-speech siblings that need own scores`);
+
+  all.forEach((entry) => {
+    assert.ok(entry.en.length > 0 && entry.zh.length > 0, `${JSON.stringify(entry)} did not split cleanly`);
+    assert.ok(!entry.en.includes('@'), 'the separator should leave no residue');
+  });
+
+  const reviewer = createReviewer({ decks, progress: createProgressStore(new FakeStorage()) });
+  for (let i = 0; i < 500; i += 1) {
+    const { entry, status } = reviewer.next();
+    assert.ok(statusValues.includes(status));
+    reviewer.rate(RATINGS[i % RATINGS.length].status);
+    assert.ok(entry.en && entry.zh);
+  }
+});
+
+for (const { name, fn } of asyncTests) {
+  try {
+    await fn();
+    passed += 1;
+  } catch (error) {
+    failures.push(`${name}: ${error.message}`);
+  }
+}
+
+console.log(`\n${passed} checks passed`);
+if (failures.length > 0) {
+  console.log(`${failures.length} failed:`);
+  failures.forEach((failure) => console.log(`  x ${failure}`));
+  process.exit(1);
+}
+console.log('all green');

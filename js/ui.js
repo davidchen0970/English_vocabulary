@@ -1,0 +1,63 @@
+import { Status } from './review.js';
+
+const ELEMENT_IDS = {
+  card: 'card',
+  word: 'word',
+  translation: 'translation',
+  draw: 'draw',
+};
+
+export function createUi(scope = document) {
+  const card = scope.getElementById(ELEMENT_IDS.card);
+  const word = scope.getElementById(ELEMENT_IDS.word);
+  const translation = scope.getElementById(ELEMENT_IDS.translation);
+  const draw = scope.getElementById(ELEMENT_IDS.draw);
+  const ratingButtons = [...scope.querySelectorAll('[data-status]')];
+
+  if (!card || !word || !translation || !draw) {
+    throw new Error('the page is missing required elements, cannot initialise');
+  }
+
+  function setStatus(status) {
+
+    const known = Object.values(Status);
+    card.dataset.status = known.includes(status) ? status : Status.NONE;
+  }
+
+  return {
+
+    render({ entry, status }) {
+      word.textContent = entry.en;
+      translation.textContent = entry.zh;
+      setStatus(status);
+    },
+
+    paint(status) {
+      setStatus(status);
+    },
+
+    showMessage(text, status = Status.NONE) {
+      word.textContent = text;
+      translation.textContent = '';
+      setStatus(status);
+    },
+
+    setReady(ready) {
+      draw.disabled = !ready;
+    },
+
+    onDraw(handler) {
+      draw.addEventListener('click', handler);
+    },
+
+    onRate(handler) {
+      ratingButtons.forEach((button) => {
+        button.addEventListener('click', () => handler(button.dataset.status));
+      });
+    },
+
+    notePersistenceUnavailable() {
+      draw.title = '這個瀏覽器無法保存作答進度，重新整理後會遺失';
+    },
+  };
+}

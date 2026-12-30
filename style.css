@@ -1,3 +1,16 @@
+:root {
+    --color-forgot: #d11d1d;
+    --color-mixed: #f5de12;
+    --color-known: #4CAF50;
+    --color-draw: #c5891a;
+    --color-unseen: gray;
+    --color-translation: #d4d4d4;
+    --color-text-dark: black;
+    --color-text-light: white;
+    --color-heading: #333;
+    --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
 body {
     font-family: Arial, sans-serif;
     margin: 0;
@@ -6,107 +19,102 @@ body {
 }
 
 h1 {
-    color: #333;
+    color: var(--color-heading);
 }
 
 .btn {
     padding: 10px 20px;
-    font-size: 16px;
-    color: white;
     border: none;
-    cursor: pointer;
     border-radius: 4px;
     margin-top: 10px;
-    background-color: #4CAF50;
-    max-width: 30vw;
+    cursor: pointer;
+    color: var(--color-text-light);
 }
 
-.btn-f {
-
-    padding: 10px 20px;
-    font-size: 1.5vw;
-    color: white;
-    border: none;
-    cursor: pointer;
-    border-radius: 4px;
-    margin-top: 10px;
-    background-color: #d11d1d;
+.btn--forgot,
+.btn--mixed,
+.btn--known {
     width: 20vw;
 }
 
-.btn-s {
-    padding: 10px 20px;
+.btn--forgot,
+.btn--mixed,
+.btn--known,
+.btn--draw {
     font-size: 1.5vw;
-    border: none;
-    cursor: pointer;
-    border-radius: 4px;
-    margin-top: 10px;
-    background-color: #f5de12;
-    color: black;
-    width: 20vw;
 }
 
-.btn-r {
-    padding: 10px 20px;
-    font-size: 1.5vw;
-    color: white;
-    border: none;
-    cursor: pointer;
-    border-radius: 4px;
-    margin-top: 10px;
-    background-color: #4CAF50;
-    width: 20vw;
+.btn--forgot {
+    background-color: var(--color-forgot);
 }
 
-.btn-a {
-    padding: 10px 20px;
-    font-size: 1.5vw;
-    color: white;
-    border: none;
-    cursor: pointer;
-    border-radius: 4px;
-    margin-top: 10px;
-    background-color: #c5891a;
+.btn--mixed {
+    background-color: var(--color-mixed);
+    color: var(--color-text-dark);
+}
+
+.btn--known {
+    background-color: var(--color-known);
+}
+
+.btn--draw {
     width: 35vw;
+    background-color: var(--color-draw);
 }
 
-.btn:hover {
-    background-color: #45a049;
+.btn:disabled {
+    background-color: var(--color-translation);
+    color: var(--color-text-dark);
+    cursor: default;
 }
 
-.main_block{
+.card {
     display: table;
     height: 75vh;
     width: 100%;
     text-align: center;
 }
 
-.main_block > #result {
-    margin: 0 0 0 0 ;
-    background-color: #fff;
+.card__word {
+    margin: 0 0 0 0;
+    background-color: var(--color-text-light);
     padding: 20px 20px 0 20px;
+
     border-radius: 4px 4px 0px 0px;
-    /* 左上 右上 右下 左下 */
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--card-shadow);
     font-size: 4.5vh;
     height: 40%;
-    
+
+    white-space: pre-line;
 }
 
-.main_block > #chinese_vacu {
-    margin:  0 0 20px 0 ;
-    background-color: #d4d4d4;
+.card__translation {
+    margin: 0 0 20px 0;
+    background-color: var(--color-translation);
     padding: 20px 20px 20px 20px;
-    border-radius:  0px 0px 4px 4px;
-    /* 左上 右上 右下 左下 */
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    font-size: 3.2vh;
 
+    border-radius: 0px 0px 4px 4px;
+    box-shadow: var(--card-shadow);
+    font-size: 3.2vh;
 }
 
+.card[data-status="forgot"] .card__word {
+    background-color: var(--color-forgot);
+}
+
+.card[data-status="mixed"] .card__word {
+    background-color: var(--color-mixed);
+}
+
+.card[data-status="known"] .card__word {
+    background-color: var(--color-known);
+}
+
+.card[data-status="new"] .card__word {
+    background-color: var(--color-unseen);
+}
 
 .buttons {
     position: fixed;
     bottom: 2vh;
-
 }

@@ -1,0 +1,11 @@
+{
+  "name": "english-vocabulary",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny static tool for drilling English vocabulary",
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "check:browser": "node tools/check.browser.mjs"
+  }
+}
