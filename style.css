@@ -4,10 +4,18 @@
     --color-known: #1f7a4d;
     --color-draw: #9a6b0f;
     --color-unseen: gray;
-    --color-translation: #d4d4d4;
+    --color-background: #fbfaf6;
+    --color-ink: #17181a;
+    --color-heading: #333;
     --color-text-dark: black;
     --color-text-light: white;
-    --color-heading: #333;
+    --color-surface: #ffffff;
+    --color-surface-ink: #17181a;
+    --color-card-ink: black;
+    --color-translation: #d4d4d4;
+    --color-translation-ink: #000000;
+    --color-disabled: #d4d4d4;
+    --color-disabled-ink: #333333;
     --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     --tap-target: 44px;
     --space-1: 4px;
@@ -19,6 +27,26 @@
     --content-max: 1080px;
 }
 
+@media (prefers-color-scheme: dark) {
+    :root {
+        --color-unseen: #6b7280;
+        --color-background: #14161a;
+        --color-ink: #e2e5ea;
+        --color-heading: #e2e5ea;
+        --color-surface: #1e232a;
+        --color-surface-ink: #e2e5ea;
+        --color-translation: #262b33;
+        --color-translation-ink: #e2e5ea;
+        --color-disabled: #2a2f37;
+        --color-disabled-ink: #9aa0a8;
+        --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+}
+
+html {
+    background-color: var(--color-background);
+}
+
 body {
     font-family: Arial, sans-serif;
     box-sizing: border-box;
@@ -26,6 +54,8 @@ body {
     padding: var(--space-5);
     text-align: center;
     max-width: var(--content-max);
+    background-color: var(--color-background);
+    color: var(--color-ink);
 }
 
 h1 {
@@ -76,8 +106,8 @@ h1 {
 }
 
 .btn:disabled {
-    background-color: var(--color-translation);
-    color: var(--color-text-dark);
+    background-color: var(--color-disabled);
+    color: var(--color-disabled-ink);
     cursor: default;
 }
 
@@ -91,7 +121,8 @@ h1 {
 
 .card__word {
     margin: 0;
-    background-color: var(--color-text-light);
+    background-color: var(--color-surface);
+    color: var(--color-card-ink);
     padding: var(--space-5) var(--space-5) 0;
     border-radius: 4px 4px 0 0;
     box-shadow: var(--card-shadow);
@@ -101,9 +132,14 @@ h1 {
     transition: background-color 0.2s ease;
 }
 
+.card[data-status="none"] .card__word {
+    color: var(--color-surface-ink);
+}
+
 .card__translation {
     margin: 0 0 var(--space-5);
     background-color: var(--color-translation);
+    color: var(--color-translation-ink);
     padding: var(--space-5);
     border-radius: 0 0 4px 4px;
     box-shadow: var(--card-shadow);

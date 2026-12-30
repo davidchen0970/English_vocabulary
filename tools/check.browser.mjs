@@ -163,6 +163,35 @@ const isLargeText = (size, weight) => {
   return px >= 24 || (px >= 18.66 && Number(weight) >= 700);
 };
 
+const measureContrast = async (label) => {
+  const problems = [];
+  const pairs = await page.evaluate(() => {
+    const snapshot = (el) => {
+      const s = getComputedStyle(el);
+      return {
+        name: el.id || el.className,
+        color: s.color,
+        background: s.backgroundColor,
+        size: s.fontSize,
+        weight: s.fontWeight,
+      };
+    };
+    return [
+      ...[...document.querySelectorAll('.btn:not(:disabled)')].map(snapshot),
+      snapshot(document.querySelector('.card__word')),
+      snapshot(document.querySelector('.card__translation')),
+    ];
+  });
+  for (const p of pairs) {
+    const ratio = contrastRatio(p.color, p.background);
+    const minimum = isLargeText(p.size, p.weight) ? 3 : 4.5;
+    if (ratio < minimum) {
+      problems.push(`${label} ${p.name}: ${ratio.toFixed(2)} < ${minimum} (${p.color} on ${p.background})`);
+    }
+  }
+  return problems;
+};
+
 const REGION = /cjk(kr|cn|sc|tc|hk|jp)/i;
 const TRADITIONAL_REGIONS = new Set(['tc', 'hk']);
 const FOREIGN_REGIONS = new Set(['jp', 'kr', 'sc', 'cn']);
@@ -361,37 +390,10 @@ await check('a rating is written to localStorage', async () => {
 });
 
 await check('text clears the contrast bar on every button and card state', async () => {
-  const failures = [];
-  const measure = async (label) => {
-    const pairs = await page.evaluate(() => {
-      const snapshot = (el) => {
-        const s = getComputedStyle(el);
-        return {
-          name: el.id || el.className,
-          color: s.color,
-          background: s.backgroundColor,
-          size: s.fontSize,
-          weight: s.fontWeight,
-        };
-      };
-      return [
-        ...[...document.querySelectorAll('.btn:not(:disabled)')].map(snapshot),
-        snapshot(document.querySelector('.card__word')),
-        snapshot(document.querySelector('.card__translation')),
-      ];
-    });
-    for (const p of pairs) {
-      const ratio = contrastRatio(p.color, p.background);
-      const minimum = isLargeText(p.size, p.weight) ? 3 : 4.5;
-      if (ratio < minimum) {
-        failures.push(`${label} ${p.name}: ${ratio.toFixed(2)} < ${minimum} (${p.color} on ${p.background})`);
-      }
-    }
-  };
-  await measure('new');
+  const failures = [...(await measureContrast('new'))];
   for (const status of ['forgot', 'mixed', 'known']) {
     await page.click(`[data-status="${status}"]`);
-    await measure(status);
+    failures.push(...(await measureContrast(status)));
   }
   assert.deepEqual(failures, []);
 });
@@ -418,6 +420,32 @@ await check('rating before any draw does not break anything', async () => {
   assert.equal(Object.keys(fresh.progress).length, 0, 'nothing was drawn, so nothing should be stored');
   assert.equal(fresh.translation, '', 'a notice should not leave the previous definition on screen');
   await shot('04-rate-without-draw');
+});
+
+await check('the dark palette is applied and also clears contrast', async () => {
+  await page.emulateMediaFeatures([
+    { name: 'prefers-reduced-motion', value: 'reduce' },
+    { name: 'prefers-color-scheme', value: 'dark' },
+  ]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('draw')?.disabled === false, {
+    timeout: 30000,
+  });
+
+  const expected = await cssColor('--color-background');
+  const painted = await page.evaluate(
+    () => getComputedStyle(document.documentElement).backgroundColor,
+  );
+  assert.equal(painted, expected, 'the page background should follow --color-background');
+
+  await page.click('#draw');
+  const failures = [...(await measureContrast('dark-new'))];
+  for (const status of ['forgot', 'mixed', 'known']) {
+    await page.click(`[data-status="${status}"]`);
+    failures.push(...(await measureContrast(`dark-${status}`)));
+  }
+  assert.deepEqual(failures, []);
+  await shot('05-dark-known');
 });
 
 await check('no uncaught exception anywhere in the run', async () => {
