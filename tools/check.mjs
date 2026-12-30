@@ -594,6 +594,43 @@ asyncTest('fetchDecks returns parsed cards on the happy path', async () => {
   assert.equal(decks.get('1級')[0].en, 'able');
 });
 
+asyncTest('fetchDecks streams the download and reports progress', async () => {
+  const { XLSX, workbook } = fakeXlsx({ '1級': { rows: [['able@(adj)能']] } });
+  XLSX.read = () => workbook;
+  const payload = new TextEncoder().encode('12345678');
+  const chunks = [payload.slice(0, 4), payload.slice(4)];
+  let step = 0;
+  const response = {
+    ok: true,
+    headers: { get: (name) => (name === 'content-length' ? '8' : null) },
+    body: {
+      getReader: () => ({
+        read: async () =>
+          step < chunks.length ? { done: false, value: chunks[step++] } : { done: true },
+      }),
+    },
+  };
+  const events = [];
+
+  const decks = await fetchDecks({
+    url: './x.xls',
+    XLSX,
+    fetchImpl: async () => response,
+    onProgress: (event) => events.push(event),
+  });
+
+  assert.equal(decks.get('1級')[0].en, 'able');
+  assert.deepEqual(
+    events.filter((event) => event.phase === 'download'),
+    [
+      { phase: 'download', loaded: 4, total: 8 },
+      { phase: 'download', loaded: 8, total: 8 },
+    ],
+  );
+  assert.equal(events.at(-1).phase, 'parse');
+  assert.equal(events.at(-1).total, 8);
+});
+
 const html = read('index.html');
 const css = read('style.css');
 const jsSources = ['js/review.js', 'js/store.js', 'js/ui.js', 'js/main.js'];

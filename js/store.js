@@ -51,14 +51,44 @@ export function parseWorkbook(workbook, { XLSX } = {}, onSkip = null) {
   return decks;
 }
 
-export async function fetchDecks({ url = DATA_URL, fetchImpl = globalThis.fetch, XLSX = globalThis.XLSX } = {}) {
+export async function fetchDecks({ url = DATA_URL, fetchImpl = globalThis.fetch, XLSX = globalThis.XLSX, onProgress = null } = {}) {
   if (!fetchImpl) throw new Error('this browser has no fetch');
   if (!XLSX) throw new Error('loading the word list needs the XLSX library (check the CDN script tag in index.html)');
 
   const response = await fetchImpl(url);
   if (!response.ok) throw new Error(`reading ${url} failed: HTTP ${response.status}`);
 
-  const workbook = XLSX.read(await response.arrayBuffer(), { type: 'array' });
+  const length = Number(response.headers?.get?.('content-length'));
+  const bytesTotal = Number.isFinite(length) && length > 0 ? length : null;
+
+  let payload;
+  if (typeof response.body?.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      onProgress?.({ phase: 'download', loaded, total: bytesTotal });
+    }
+    const bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    payload = bytes.buffer;
+  } else {
+    payload = await response.arrayBuffer();
+    onProgress?.({ phase: 'download', loaded: payload.byteLength, total: bytesTotal ?? payload.byteLength });
+  }
+
+  onProgress?.({ phase: 'parse', loaded: payload.byteLength, total: bytesTotal ?? payload.byteLength });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const workbook = XLSX.read(payload, { type: 'array' });
   const skipped = { malformed: 0, duplicate: 0 };
   const decks = parseWorkbook(workbook, { XLSX }, (info) => {
     skipped[info.reason] += 1;

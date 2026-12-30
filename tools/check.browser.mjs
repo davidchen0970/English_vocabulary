@@ -80,7 +80,10 @@ const server = createServer(async (request, response) => {
   const file = path === '/' ? '/index.html' : decodeURIComponent(path);
   try {
     const body = await readFile(join(ROOT, file.replace(/^\/+/, '')));
-    response.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' });
+    response.writeHead(200, {
+      'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
+      'Content-Length': body.length,
+    });
     response.end(body);
   } catch {
     response.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -316,7 +319,7 @@ await check('the draw button is disabled until data is ready (old timing bug)', 
     `the button should be disabled at DOMContentLoaded, was ${probe.drawDisabled}`,
   );
 
-  assert.match(probe.message ?? '', /載入中/, `expected the loading notice, saw: ${probe.message}`);
+  assert.match(probe.message ?? '', /載入中… 0%/, `expected the loading notice at 0%, saw: ${probe.message}`);
 });
 
 await check('the button unlocks once loaded and reports the card count', async () => {

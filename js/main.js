@@ -3,7 +3,8 @@ import { createProgressStore, fetchDecks, removeLegacyRecords } from './store.js
 import { createUi } from './ui.js';
 
 const COPY = Object.freeze({
-  loading: '單字表載入中…',
+  loading: (percent) => `單字表載入中… ${percent}%`,
+  loadingBytes: (kb) => `單字表載入中… ${kb} KB`,
   loadFailed: '單字表載入失敗\n請重新整理頁面再試一次',
   empty: '單字表裡沒有可出的單字',
   ready: (total) => `共 ${total} 個單字，按「隨機選一個」開始`,
@@ -17,7 +18,23 @@ function countCards(decks) {
 
 async function main() {
   ui.setReady(false);
-  ui.showMessage(COPY.loading, Status.NONE);
+  let shownPercent = 0;
+  ui.showMessage(COPY.loading(shownPercent), Status.NONE);
+
+  const showProgress = ({ phase, loaded, total }) => {
+    if (phase === 'parse') {
+      ui.showMessage(COPY.loading(100), Status.NONE);
+      return;
+    }
+    if (!total) {
+      ui.showMessage(COPY.loadingBytes(Math.max(1, Math.round(loaded / 1024))), Status.NONE);
+      return;
+    }
+    const percent = Math.min(100, Math.round((loaded / total) * 100));
+    if (percent === shownPercent) return;
+    shownPercent = percent;
+    ui.showMessage(COPY.loading(percent), Status.NONE);
+  };
 
   removeLegacyRecords();
   const progress = createProgressStore();
@@ -25,7 +42,7 @@ async function main() {
 
   let decks;
   try {
-    decks = await fetchDecks();
+    decks = await fetchDecks({ onProgress: showProgress });
   } catch (error) {
     console.error('vocab: could not load the word list', error);
     ui.showMessage(COPY.loadFailed, Status.NONE);
