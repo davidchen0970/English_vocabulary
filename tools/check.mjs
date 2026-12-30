@@ -439,6 +439,9 @@ function makeFakeDom() {
     meta: fakeElement('meta'),
     'review-open': fakeElement('review-open'),
     'review-dialog': fakeElement('review-dialog'),
+    'review-count': fakeElement('review-count'),
+    'review-filter': fakeElement('review-filter'),
+    'review-level': fakeElement('review-level'),
     'review-list': fakeElement('review-list'),
     'review-empty': fakeElement('review-empty'),
     'review-close': fakeElement('review-close'),
@@ -666,12 +669,58 @@ test('the review list renders pooled cards with level, word and status', () => {
   assert.equal(rows[1].children[3].textContent, '還可以');
 });
 
+test('the review list sorts forgotten first, then by level and word', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.open([
+    { entry: { id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }, status: Status.MIXED },
+    { entry: { id: '3級|z|丙', level: '3級', en: 'z', zh: '丙' }, status: Status.FORGOT },
+    { entry: { id: '1級|b|丁', level: '1級', en: 'b', zh: '丁' }, status: Status.FORGOT },
+    { entry: { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }, status: Status.FORGOT },
+  ]);
+
+  const words = dom.els['review-list'].children.map((item) => item.children[0].children[1].textContent);
+  assert.deepEqual(words, ['a', 'b', 'z', 'b']);
+  assert.equal(dom.els['review-count'].textContent, '共 4 個');
+});
+
+test('the review list filters by level while keeping the total count', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.open([
+    { entry: { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }, status: Status.FORGOT },
+    { entry: { id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }, status: Status.MIXED },
+  ]);
+
+  const select = dom.els['review-level'];
+  assert.equal(dom.els['review-filter'].hidden, false);
+  assert.deepEqual(
+    select.children.map((option) => [option.value, option.textContent]),
+    [['', '全部等級'], ['1級', '1級'], ['2級', '2級']],
+  );
+
+  select.value = '2級';
+  select._listeners.change[0]({ target: select });
+  assert.equal(dom.els['review-list'].children.length, 1);
+  assert.equal(dom.els['review-list'].children[0].children[0].children[1].textContent, 'b');
+  assert.equal(dom.els['review-count'].textContent, '共 2 個');
+
+  select.value = '9級';
+  select._listeners.change[0]({ target: select });
+  assert.equal(dom.els['review-list'].children.length, 0);
+  assert.equal(dom.els['review-empty'].hidden, false);
+  assert.equal(dom.els['review-empty'].textContent, '這個等級目前沒有需要複習的單字');
+});
+
 test('the review list shows its empty message and closes from its button', () => {
   const dom = makeFakeDom();
   const list = createReviewList(dom);
   list.open([]);
 
   assert.equal(dom.els['review-empty'].hidden, false);
+  assert.equal(dom.els['review-empty'].textContent, '目前沒有需要複習的單字');
+  assert.equal(dom.els['review-filter'].hidden, true);
+  assert.equal(dom.els['review-count'].textContent, '共 0 個');
   assert.equal(dom.els['review-list'].children.length, 0);
   dom.els['review-close'].click();
   assert.equal(dom.els['review-dialog'].open, false);
@@ -754,6 +803,49 @@ test('the progress dialog exports, imports, and arms clear before wiping', () =>
   assert.equal(dom.els['progress-dialog'].open, false);
   tools.open(0);
   assert.equal(dom.els['progress-clear'].textContent, '清除進度', 'closing must disarm clear');
+});
+
+test('the progress store bumps its revision on every change', () => {
+  const store = createProgressStore(new FakeStorage());
+  const start = store.revision;
+  store.set('1級|a|甲', Status.FORGOT);
+  const afterSet = store.revision;
+  assert.ok(afterSet > start);
+  store.replaceAll({ '1級|b|乙': Status.MIXED });
+  const afterReplace = store.revision;
+  assert.ok(afterReplace > afterSet);
+  store.clear();
+  assert.ok(store.revision > afterReplace);
+});
+
+test('the reviewer caches its pool until the progress revision moves', () => {
+  const entries = [
+    { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
+    { id: '1級|b|乙', level: '1級', en: 'b', zh: '乙' },
+  ];
+  const statuses = new Map([[entries[0].id, Status.FORGOT]]);
+  let revision = 1;
+  let reads = 0;
+  const progress = {
+    get(id) {
+      reads += 1;
+      return statuses.get(id) ?? null;
+    },
+    get revision() {
+      return revision;
+    },
+  };
+  const reviewer = createReviewer({ decks: new Map([['1級', entries]]), progress });
+
+  assert.equal(reviewer.pool().length, 1);
+  const firstReads = reads;
+  assert.equal(reviewer.pool().length, 1);
+  assert.equal(reads, firstReads, 'an unchanged revision must reuse the cached pool');
+
+  revision += 1;
+  statuses.set(entries[1].id, Status.MIXED);
+  assert.equal(reviewer.pool().length, 2);
+  assert.ok(reads > firstReads);
 });
 
 test('parseProgressFile accepts wrapped and plain maps, drops bad records', () => {

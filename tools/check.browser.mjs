@@ -501,6 +501,9 @@ await check('the review list shows the pool and picking a row opens that card', 
       tags: [...document.querySelectorAll('.review-item__status')].map((el) => el.textContent),
       firstLevel: row?.querySelector('.review-item__level')?.textContent ?? null,
       emptyHidden: document.getElementById('review-empty').hidden,
+      count: document.getElementById('review-count').textContent,
+      filterHidden: document.getElementById('review-filter').hidden,
+      levels: [...document.getElementById('review-level').options].map((option) => option.value),
     };
   });
   assert.equal(listed.open, true);
@@ -508,6 +511,11 @@ await check('the review list shows the pool and picking a row opens that card', 
   assert.deepEqual(listed.tags, ['還可以']);
   assert.equal(listed.firstLevel, card.level);
   assert.equal(listed.emptyHidden, true);
+  assert.equal(listed.count, '共 1 個');
+  assert.equal(listed.filterHidden, false);
+  assert.deepEqual(listed.levels, ['', card.level]);
+  await page.select('#review-level', card.level);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.review-item').length), 1);
 
   await page.click('.review-item');
   const picked = await state();
@@ -522,10 +530,14 @@ await check('the review list shows the pool and picking a row opens that card', 
     open: document.getElementById('review-dialog').open,
     rows: document.querySelectorAll('.review-item').length,
     emptyHidden: document.getElementById('review-empty').hidden,
+    filterHidden: document.getElementById('review-filter').hidden,
+    count: document.getElementById('review-count').textContent,
   }));
   assert.equal(empty.open, true);
   assert.equal(empty.rows, 0);
   assert.equal(empty.emptyHidden, false);
+  assert.equal(empty.filterHidden, true);
+  assert.equal(empty.count, '共 0 個');
 
   await page.click('#review-close');
   assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);

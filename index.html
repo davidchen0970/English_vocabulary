@@ -36,8 +36,15 @@
     <footer class="foot">點卡片或按 <kbd>Space</kbd> 看中文解釋</footer>
     <dialog class="sheet-dialog" id="review-dialog" aria-labelledby="review-title">
         <div class="sheet-dialog__head">
-            <h2 id="review-title">複習清單</h2>
+            <div class="sheet-dialog__title">
+                <h2 id="review-title">複習清單</h2>
+                <span class="review-dialog__count" id="review-count"></span>
+            </div>
             <button type="button" class="sheet-dialog__close" id="review-close" aria-label="關閉">×</button>
+        </div>
+        <div class="review-filter" id="review-filter">
+            <label for="review-level">等級</label>
+            <select id="review-level"></select>
         </div>
         <p class="review-dialog__empty" id="review-empty" hidden>目前沒有需要複習的單字</p>
         <ul class="review-list" id="review-list"></ul>

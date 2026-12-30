@@ -1,7 +1,21 @@
 import { requireElement } from './dom.js';
-import { RATINGS } from './review.js';
+import { RATINGS, Status } from './review.js';
 
 const STATUS_LABELS = Object.fromEntries(RATINGS.map(({ status, label }) => [status, label]));
+const STATUS_ORDER = Object.freeze({ [Status.FORGOT]: 0, [Status.MIXED]: 1 });
+
+function levelRank(level) {
+  const parsed = Number.parseInt(level, 10);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+function compareItems(a, b) {
+  const byStatus = (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9);
+  if (byStatus !== 0) return byStatus;
+  const byLevel = levelRank(a.entry.level) - levelRank(b.entry.level);
+  if (byLevel !== 0) return byLevel;
+  return a.entry.en.localeCompare(b.entry.en, 'en');
+}
 
 export function createReviewList(scope = document) {
   const dialog = requireElement(scope, 'review-dialog');
@@ -9,11 +23,22 @@ export function createReviewList(scope = document) {
   const empty = requireElement(scope, 'review-empty');
   const openButton = requireElement(scope, 'review-open');
   const closeButton = requireElement(scope, 'review-close');
+  const countEl = requireElement(scope, 'review-count');
+  const filter = requireElement(scope, 'review-filter');
+  const levelSelect = requireElement(scope, 'review-level');
 
   let selectHandler = null;
+  let items = [];
 
   function closeDialog() {
     if (dialog.open) dialog.close();
+  }
+
+  function makeOption(value, label) {
+    const option = scope.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
   }
 
   function makeRow({ entry, status }) {
@@ -49,13 +74,35 @@ export function createReviewList(scope = document) {
     return item;
   }
 
-  function open(items) {
-    list.replaceChildren(...items.map(makeRow));
-    empty.hidden = items.length > 0;
+  function render() {
+    const chosen = levelSelect.value;
+    const visible = chosen ? items.filter(({ entry }) => entry.level === chosen) : items;
+    list.replaceChildren(...visible.map(makeRow));
+    empty.hidden = visible.length > 0;
+    if (visible.length === 0) {
+      empty.textContent =
+        items.length === 0 ? '目前沒有需要複習的單字' : '這個等級目前沒有需要複習的單字';
+    }
+    countEl.textContent = `共 ${items.length} 個`;
+  }
+
+  function open(nextItems) {
+    items = [...nextItems].sort(compareItems);
+    const levels = [...new Set(items.map(({ entry }) => entry.level))].sort(
+      (a, b) => levelRank(a) - levelRank(b),
+    );
+    levelSelect.replaceChildren(
+      makeOption('', '全部等級'),
+      ...levels.map((level) => makeOption(level, level)),
+    );
+    levelSelect.value = '';
+    filter.hidden = items.length === 0;
+    render();
     if (!dialog.open) dialog.showModal();
   }
 
   closeButton.addEventListener('click', closeDialog);
+  levelSelect.addEventListener('change', render);
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeDialog();
   });

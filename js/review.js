@@ -24,6 +24,8 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
     for (const entry of entries) byId.set(entry.id, entry);
   }
   let current = null;
+  let cachedPool = null;
+  let cachedRevision = null;
 
   function statusOf(entry) {
     if (!entry) return Status.NONE;
@@ -32,12 +34,20 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
   }
 
   function reviewPool() {
+    const revision = progress?.revision;
+    if (typeof revision === 'number' && cachedPool !== null && cachedRevision === revision) {
+      return cachedPool;
+    }
     const items = [];
     for (const entries of decks.values()) {
       for (const entry of entries) {
         const status = statusOf(entry);
         if (status === Status.FORGOT || status === Status.MIXED) items.push({ entry, status });
       }
+    }
+    if (typeof revision === 'number') {
+      cachedPool = items;
+      cachedRevision = revision;
     }
     return items;
   }

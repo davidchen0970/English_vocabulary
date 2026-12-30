@@ -106,6 +106,7 @@ export function createProgressStore(storage = globalThis.localStorage) {
   const records = new Map();
   let persistent = false;
   let raw = null;
+  let revision = 0;
 
   try {
     raw = storage?.getItem(PROGRESS_KEY) ?? null;
@@ -151,6 +152,7 @@ export function createProgressStore(storage = globalThis.localStorage) {
 
     set(id, status) {
       records.set(id, status);
+      revision += 1;
       scheduleFlush();
       return status;
     },
@@ -163,6 +165,10 @@ export function createProgressStore(storage = globalThis.localStorage) {
       return records.size;
     },
 
+    get revision() {
+      return revision;
+    },
+
     snapshot() {
       return Object.fromEntries(records);
     },
@@ -172,12 +178,14 @@ export function createProgressStore(storage = globalThis.localStorage) {
       for (const [id, status] of Object.entries(source ?? {})) {
         if (Object.values(Status).includes(status)) records.set(id, status);
       }
+      revision += 1;
       scheduleFlush();
       return records.size;
     },
 
     clear() {
       records.clear();
+      revision += 1;
       scheduleFlush();
       return records.size;
     },
