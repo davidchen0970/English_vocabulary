@@ -384,6 +384,43 @@ await check('the button unlocks once loaded and reports the card count', async (
   await shot('01-ready');
 });
 
+await check('long messages fit the card on narrow phones', async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    await page.setViewport({ width, height });
+    const fit = await page.evaluate(() => {
+      const word = document.getElementById('word');
+      const card = document.getElementById('card');
+      const wordBox = word.getBoundingClientRect();
+      const cardBox = card.getBoundingClientRect();
+      return {
+        text: word.textContent,
+        scrollHeight: word.scrollHeight,
+        clientHeight: word.clientHeight,
+        scrollWidth: word.scrollWidth,
+        clientWidth: word.clientWidth,
+        top: wordBox.top,
+        bottom: wordBox.bottom,
+        cardTop: cardBox.top,
+        cardBottom: cardBox.bottom,
+      };
+    });
+    assert.match(fit.text ?? '', /8798/, 'this check expects the ready message to be on screen');
+    assert.ok(
+      fit.scrollHeight <= fit.clientHeight + 1,
+      `${width}px: message overflows vertically (${fit.scrollHeight} > ${fit.clientHeight})`,
+    );
+    assert.ok(
+      fit.scrollWidth <= fit.clientWidth + 1,
+      `${width}px: message overflows horizontally (${fit.scrollWidth} > ${fit.clientWidth})`,
+    );
+    assert.ok(fit.top >= fit.cardTop && fit.bottom <= fit.cardBottom, `${width}px: message leaves the card`);
+  }
+  await page.setViewport({ width: 900, height: 700 });
+});
+
 await check('the sidebar opens from the hamburger and closes cleanly', async () => {
   const closed = await page.evaluate(() => {
     const sidebar = document.getElementById('sidebar');
