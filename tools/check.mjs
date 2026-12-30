@@ -1170,6 +1170,7 @@ asyncTest('fetchDecks streams the download and reports progress', async () => {
 const html = read('index.html');
 const css = read('style.css');
 const jsSources = [
+  'js/copy.js',
   'js/dom.js',
   'js/review.js',
   'js/review-list.js',
@@ -1182,6 +1183,19 @@ const jsAll = jsSources.map(read).join('\n');
 
 const jsCode = jsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const statusValues = Object.values(Status);
+
+test('Chinese UI copy lives only in js/copy.js', () => {
+  for (const file of jsSources.filter((name) => name !== 'js/copy.js')) {
+    const offending = read(file)
+      .split('\n')
+      .filter((line) => /[\u3400-\u9fff]/.test(line) && !line.includes('LEGACY_KEYS'));
+    assert.equal(
+      offending.length,
+      0,
+      `${file} hard-codes Chinese copy; move it into js/copy.js: ${offending[0] ?? ''}`,
+    );
+  }
+});
 
 test('every local file index.html references exists', () => {
   const refs = [...html.matchAll(/(?:src|href)="(?!https?:)([^"]+)"/g)].map((m) => m[1]);

@@ -1,3 +1,4 @@
+import { COPY } from './copy.js';
 import { requireElement } from './dom.js';
 import { Status } from './review.js';
 
@@ -98,7 +99,7 @@ export function createUi(scope = document) {
     },
 
     setPractised(count, total) {
-      meta.textContent = `已練習 ${count} / ${total}`;
+      meta.textContent = COPY.practised(count, total);
     },
 
     setUndoReady(ready) {
@@ -111,7 +112,7 @@ export function createUi(scope = document) {
 
     setLevels(levels) {
       levelPicker.replaceChildren(
-        makeOption('', '全部等級'),
+        makeOption('', COPY.allLevels),
         ...levels.map((level) => makeOption(level, level)),
       );
       levelPicker.value = '';
@@ -132,7 +133,7 @@ export function createUi(scope = document) {
     },
 
     markDrawUsed() {
-      draw.textContent = '下一個';
+      draw.textContent = COPY.drawNext;
     },
 
     onDraw(handler) {
@@ -155,7 +156,7 @@ export function createUi(scope = document) {
     },
 
     notePersistenceUnavailable() {
-      draw.title = '這個瀏覽器無法保存作答進度，重新整理後會遺失';
+      draw.title = COPY.persistenceUnavailable;
     },
   };
 }

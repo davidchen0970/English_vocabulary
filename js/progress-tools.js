@@ -1,3 +1,4 @@
+import { COPY } from './copy.js';
 import { requireElement } from './dom.js';
 
 export function createProgressTools(scope = document) {
@@ -19,12 +20,12 @@ export function createProgressTools(scope = document) {
 
   function resetClear() {
     armed = false;
-    clearButton.textContent = '清除進度';
+    clearButton.textContent = COPY.progress.clear;
   }
 
   function setCount(count, totalCount) {
     if (totalCount !== undefined) total = totalCount;
-    countEl.textContent = `已練習 ${count} / ${total} 個單字`;
+    countEl.textContent = COPY.progress.count(count, total);
   }
 
   function setMessage(text) {
@@ -55,7 +56,7 @@ export function createProgressTools(scope = document) {
   clearButton.addEventListener('click', () => {
     if (!armed) {
       armed = true;
-      clearButton.textContent = '再按一次確認清除';
+      clearButton.textContent = COPY.progress.clearConfirm;
       return;
     }
     resetClear();

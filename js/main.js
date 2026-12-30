@@ -1,3 +1,4 @@
+import { COPY } from './copy.js';
 import { createReviewer, Status } from './review.js';
 import { createReviewList } from './review-list.js';
 import { createProgressTools } from './progress-tools.js';
@@ -8,15 +9,6 @@ import {
   removeLegacyRecords,
 } from './store.js';
 import { createUi } from './ui.js';
-
-const COPY = Object.freeze({
-  loading: (percent) => `單字表載入中… ${percent}%`,
-  loadingBytes: (kb) => `單字表載入中… ${kb} KB`,
-  loadFailed: '單字表載入失敗\n請重新整理頁面再試一次',
-  empty: '單字表裡沒有可出的單字',
-  noReview: '目前沒有需要複習的單字',
-  ready: (total) => `共 ${total} 個單字，按「隨機選一個」開始`,
-});
 
 const ui = createUi();
 const reviewList = createReviewList();
@@ -129,7 +121,7 @@ async function main() {
     link.download = 'english-vocabulary-progress.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
-    progressTools.setMessage(`已匯出 ${progress.answered} 筆進度`);
+    progressTools.setMessage(COPY.progress.exported(progress.answered));
   });
   progressTools.onImport(async (file) => {
     try {
@@ -143,10 +135,10 @@ async function main() {
       if (reviewer.current) ui.paint(reviewer.currentStatus());
       refreshPoolCount();
       progressTools.setCount(progress.answered);
-      progressTools.setMessage(`已匯入 ${count} 筆進度`);
+      progressTools.setMessage(COPY.progress.imported(count));
     } catch (error) {
       console.error('vocab: could not import progress', error);
-      progressTools.setMessage('匯入失敗，請確認檔案格式');
+      progressTools.setMessage(COPY.progress.importFailed);
     }
   });
   progressTools.onClear(() => {
@@ -156,7 +148,7 @@ async function main() {
     if (reviewer.current) ui.paint(reviewer.currentStatus());
     refreshPoolCount();
     progressTools.setCount(progress.answered);
-    progressTools.setMessage('進度已清除');
+    progressTools.setMessage(COPY.progress.cleared);
   });
 
   ui.onRate((status) => {

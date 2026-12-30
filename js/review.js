@@ -1,3 +1,5 @@
+import { COPY } from './copy.js';
+
 export const Status = Object.freeze({
   FORGOT: 'forgot',
   MIXED: 'mixed',
@@ -7,9 +9,9 @@ export const Status = Object.freeze({
 });
 
 export const RATINGS = Object.freeze([
-  { status: Status.FORGOT, label: '忘記了' },
-  { status: Status.MIXED, label: '還可以' },
-  { status: Status.KNOWN, label: '我記得!' },
+  { status: Status.FORGOT, label: COPY.ratings.forgot },
+  { status: Status.MIXED, label: COPY.ratings.mixed },
+  { status: Status.KNOWN, label: COPY.ratings.known },
 ]);
 
 export function pickRandom(items, rnd = Math.random) {

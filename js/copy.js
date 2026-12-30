@@ -1,0 +1,32 @@
+export const COPY = Object.freeze({
+  loading: (percent) => `單字表載入中… ${percent}%`,
+  loadingBytes: (kb) => `單字表載入中… ${kb} KB`,
+  loadFailed: '單字表載入失敗\n請重新整理頁面再試一次',
+  empty: '單字表裡沒有可出的單字',
+  noReview: '目前沒有需要複習的單字',
+  ready: (total) => `共 ${total} 個單字，按「隨機選一個」開始`,
+  drawNext: '下一個',
+  practised: (count, total) => `已練習 ${count} / ${total}`,
+  allLevels: '全部等級',
+  persistenceUnavailable: '這個瀏覽器無法保存作答進度，重新整理後會遺失',
+  ratings: Object.freeze({
+    forgot: '忘記了',
+    mixed: '還可以',
+    known: '我記得!',
+  }),
+  review: Object.freeze({
+    open: (count) => (count > 0 ? `複習清單 (${count})` : '複習清單'),
+    count: (count) => `共 ${count} 個`,
+    empty: '目前沒有需要複習的單字',
+    emptyLevel: '這個等級目前沒有需要複習的單字',
+  }),
+  progress: Object.freeze({
+    count: (count, total) => `已練習 ${count} / ${total} 個單字`,
+    clear: '清除進度',
+    clearConfirm: '再按一次確認清除',
+    exported: (count) => `已匯出 ${count} 筆進度`,
+    imported: (count) => `已匯入 ${count} 筆進度`,
+    importFailed: '匯入失敗，請確認檔案格式',
+    cleared: '進度已清除',
+  }),
+});

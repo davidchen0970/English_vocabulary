@@ -1,3 +1,4 @@
+import { COPY } from './copy.js';
 import { requireElement } from './dom.js';
 import { RATINGS, Status } from './review.js';
 
@@ -82,10 +83,9 @@ export function createReviewList(scope = document) {
     list.replaceChildren(...visible.map(makeRow));
     empty.hidden = visible.length > 0;
     if (visible.length === 0) {
-      empty.textContent =
-        items.length === 0 ? '目前沒有需要複習的單字' : '這個等級目前沒有需要複習的單字';
+      empty.textContent = items.length === 0 ? COPY.review.empty : COPY.review.emptyLevel;
     }
-    countEl.textContent = `共 ${items.length} 個`;
+    countEl.textContent = COPY.review.count(items.length);
   }
 
   function open(nextItems) {
@@ -94,7 +94,7 @@ export function createReviewList(scope = document) {
       (a, b) => levelRank(a) - levelRank(b),
     );
     levelSelect.replaceChildren(
-      makeOption('', '全部等級'),
+      makeOption('', COPY.allLevels),
       ...levels.map((level) => makeOption(level, level)),
     );
     levelSelect.value = '';
@@ -117,7 +117,7 @@ export function createReviewList(scope = document) {
       openButton.disabled = !ready;
     },
     setPoolCount(count) {
-      openButton.textContent = count > 0 ? `複習清單 (${count})` : '複習清單';
+      openButton.textContent = COPY.review.open(count);
     },
     bindOpen(handler) {
       openButton.addEventListener('click', handler);
