@@ -119,6 +119,9 @@ const state = () =>
     translation: document.getElementById('translation')?.textContent ?? null,
     wordColor: getComputedStyle(document.querySelector('.card__word')).backgroundColor,
     drawDisabled: document.getElementById('draw')?.disabled ?? null,
+    revealed: document.getElementById('card')?.dataset.revealed ?? null,
+    expanded: document.getElementById('card')?.getAttribute('aria-expanded') ?? null,
+    translationVisible: getComputedStyle(document.getElementById('translation')).visibility,
     progress: (() => {
       try {
         return JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}');
@@ -330,9 +333,33 @@ await check('drawing shows a card, and an unanswered one is grey', async () => {
 
   assert.ok(drawn.word?.length > 1, `the word slot is empty: ${JSON.stringify(drawn)}`);
   assert.ok(drawn.translation?.includes('('), `the definition does not look split: ${drawn.translation}`);
+  assert.equal(drawn.revealed, 'false');
+  assert.equal(drawn.expanded, 'false');
+  assert.equal(drawn.translationVisible, 'hidden', 'a fresh card must not show the answer');
   assert.equal(drawn.status, 'new');
   assert.equal(drawn.wordColor, EXPECTED_BG.new, 'an unanswered card should be grey');
   await shot('02-drawn');
+});
+
+await check('tapping the card reveals the definition; Space hides it again', async () => {
+  await page.click('#card');
+  const open = await state();
+  assert.equal(open.revealed, 'true');
+  assert.equal(open.expanded, 'true');
+  assert.equal(open.translationVisible, 'visible');
+  await shot('02-revealed');
+
+  await page.focus('#card');
+  await page.keyboard.press('Space');
+  const closed = await state();
+  assert.equal(closed.revealed, 'false');
+  assert.equal(closed.expanded, 'false');
+  assert.equal(closed.translationVisible, 'hidden');
+
+  await page.keyboard.press('Enter');
+  const reopened = await state();
+  assert.equal(reopened.revealed, 'true');
+  assert.equal(reopened.translationVisible, 'visible');
 });
 
 await check('the html element declares Traditional Chinese for font fallback', async () => {
@@ -420,6 +447,24 @@ await check('rating before any draw does not break anything', async () => {
   assert.equal(Object.keys(fresh.progress).length, 0, 'nothing was drawn, so nothing should be stored');
   assert.equal(fresh.translation, '', 'a notice should not leave the previous definition on screen');
   await shot('04-rate-without-draw');
+});
+
+await check('drawing the next card hides the definition again', async () => {
+  await page.click('#draw');
+  const first = await state();
+  assert.equal(first.revealed, 'false');
+  assert.equal(first.translationVisible, 'hidden');
+
+  await page.click('#card');
+  const revealed = await state();
+  assert.equal(revealed.revealed, 'true');
+  assert.equal(revealed.translationVisible, 'visible');
+
+  await page.click('#draw');
+  const next = await state();
+  assert.equal(next.revealed, 'false');
+  assert.equal(next.translationVisible, 'hidden');
+  await shot('04-next-card-hidden');
 });
 
 await check('the dark palette is applied and also clears contrast', async () => {

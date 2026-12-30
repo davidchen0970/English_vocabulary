@@ -256,6 +256,7 @@ function fakeElement(id) {
   return {
     id,
     dataset: {},
+    attributes: {},
     textContent: '',
     title: '',
     disabled: false,
@@ -263,8 +264,26 @@ function fakeElement(id) {
     addEventListener(type, handler) {
       (this._listeners[type] ??= []).push(handler);
     },
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    getAttribute(name) {
+      return this.attributes[name] ?? null;
+    },
     click() {
       (this._listeners.click ?? []).forEach((handler) => handler({ target: this }));
+    },
+    press(key) {
+      const event = {
+        key,
+        target: this,
+        prevented: false,
+        preventDefault() {
+          this.prevented = true;
+        },
+      };
+      (this._listeners.keydown ?? []).forEach((handler) => handler(event));
+      return event;
     },
   };
 }
@@ -301,6 +320,77 @@ test('ui.render puts the word, the definition and the state in the right places'
     'new',
     'Status keys are NEW and values are new; comparing the wrong side whitens every card',
   );
+});
+
+test('a drawn card starts with the definition hidden', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'above', zh: '(adj.5)上文的' }, status: Status.NEW });
+
+  assert.equal(dom.els.translation.textContent, '(adj.5)上文的');
+  assert.equal(dom.els.card.dataset.revealed, 'false');
+  assert.equal(dom.els.card.getAttribute('aria-expanded'), 'false');
+});
+
+test('clicking the card reveals the definition and clicking again hides it', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'above', zh: '(adj.5)上文的' }, status: Status.NEW });
+
+  dom.els.card.click();
+  assert.equal(dom.els.card.dataset.revealed, 'true');
+  assert.equal(dom.els.card.getAttribute('aria-expanded'), 'true');
+
+  dom.els.card.click();
+  assert.equal(dom.els.card.dataset.revealed, 'false');
+  assert.equal(dom.els.card.getAttribute('aria-expanded'), 'false');
+});
+
+test('Space and Enter toggle the definition and swallow the default scroll', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: Status.NEW });
+
+  const space = dom.els.card.press(' ');
+  assert.equal(space.prevented, true);
+  assert.equal(dom.els.card.dataset.revealed, 'true');
+
+  const enter = dom.els.card.press('Enter');
+  assert.equal(enter.prevented, true);
+  assert.equal(dom.els.card.dataset.revealed, 'false');
+});
+
+test('another key does not toggle the definition', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: Status.NEW });
+
+  const tab = dom.els.card.press('Tab');
+  assert.equal(tab.prevented, false);
+  assert.equal(dom.els.card.dataset.revealed, 'false');
+});
+
+test('drawing a new card hides the definition again', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: Status.NEW });
+  dom.els.card.click();
+  assert.equal(dom.els.card.dataset.revealed, 'true');
+
+  ui.render({ entry: { en: 'b', zh: '乙' }, status: Status.NEW });
+  assert.equal(dom.els.card.dataset.revealed, 'false');
+  assert.equal(dom.els.translation.textContent, '乙');
+});
+
+test('a message also resets the reveal state', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  ui.render({ entry: { en: 'a', zh: '甲' }, status: Status.KNOWN });
+  dom.els.card.click();
+  assert.equal(dom.els.card.dataset.revealed, 'true');
+
+  ui.showMessage('單字表載入中…');
+  assert.equal(dom.els.card.dataset.revealed, 'false');
 });
 
 test('ui.paint changes the state and leaves the text alone', () => {

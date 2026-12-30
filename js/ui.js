@@ -19,10 +19,26 @@ export function createUi(scope = document) {
   }
 
   function setStatus(status) {
-
     const known = Object.values(Status);
     card.dataset.status = known.includes(status) ? status : Status.NONE;
   }
+
+  function setRevealed(visible) {
+    card.dataset.revealed = String(visible);
+    card.setAttribute('aria-expanded', String(visible));
+  }
+
+  function toggleRevealed() {
+    setRevealed(card.dataset.revealed !== 'true');
+  }
+
+  card.addEventListener('click', toggleRevealed);
+  card.addEventListener('keydown', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      toggleRevealed();
+    }
+  });
 
   return {
 
@@ -30,6 +46,7 @@ export function createUi(scope = document) {
       word.textContent = entry.en;
       translation.textContent = entry.zh;
       setStatus(status);
+      setRevealed(false);
     },
 
     paint(status) {
@@ -40,6 +57,7 @@ export function createUi(scope = document) {
       word.textContent = text;
       translation.textContent = '';
       setStatus(status);
+      setRevealed(false);
     },
 
     setReady(ready) {
