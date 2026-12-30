@@ -135,6 +135,33 @@ const state = () =>
 
 const shot = (name) => page.screenshot({ path: join(OUT_DIR, `${name}.png`) });
 
+const REGION = /cjk(kr|cn|sc|tc|hk|jp)/i;
+const TRADITIONAL_REGIONS = new Set(['tc', 'hk']);
+const FOREIGN_REGIONS = new Set(['jp', 'kr', 'sc', 'cn']);
+const regionOf = (name) => (REGION.exec(name)?.[1] ?? '').toLowerCase();
+const isTraditional = (name) => {
+  const lower = name.toLowerCase();
+  return (
+    TRADITIONAL_REGIONS.has(regionOf(name)) ||
+    lower.startsWith('notosanstc') ||
+    lower.startsWith('notoseriftc') ||
+    lower.startsWith('songti')
+  );
+};
+const isForeign = (name) => FOREIGN_REGIONS.has(regionOf(name));
+
+const cdp = await page.createCDPSession();
+await cdp.send('DOM.enable');
+await cdp.send('CSS.enable');
+
+async function drawnFaces(selector) {
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  assert.ok(nodeId, `no element matches ${selector}`);
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  return fonts.map((font) => font.postScriptName);
+}
+
 await page.evaluateOnNewDocument(() => {
   window.__probe = { drawDisabled: null, message: null };
   document.addEventListener('DOMContentLoaded', () => {
@@ -196,6 +223,29 @@ await check('drawing shows a card, and an unanswered one is grey', async () => {
   assert.equal(drawn.status, 'new');
   assert.equal(drawn.wordColor, EXPECTED_BG.new, 'an unanswered card should be grey');
   await shot('02-drawn');
+});
+
+await check('the html element declares Traditional Chinese for font fallback', async () => {
+  const lang = await page.evaluate(() => document.documentElement.lang);
+  assert.equal(lang, 'zh-Hant');
+});
+
+await check('Chinese text is drawn by a Traditional face, not Japanese (Linux only)', async () => {
+  if (process.platform !== 'linux') {
+    console.log('       skipped: fontconfig substitution is a Linux behaviour');
+    return;
+  }
+  for (const selector of ['h1', '.btn--forgot', '#translation']) {
+    const faces = await drawnFaces(selector);
+    assert.ok(
+      faces.some(isTraditional),
+      `${selector} is not drawn by a Traditional face: ${faces.join(', ')}`,
+    );
+    assert.ok(
+      !faces.some(isForeign),
+      `${selector} is drawn by a jp/kr/sc face: ${faces.join(', ')}`,
+    );
+  }
 });
 
 await check('the three rating buttons really change the colour (they used to be dead)', async () => {
