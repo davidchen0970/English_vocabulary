@@ -789,6 +789,23 @@ if (eolReport() === null) {
       '.gitattributes itself asks for crlf, breaking the rule it exists to keep',
     );
   });
+
+  test('only the named hook carries the executable bit', () => {
+    const listed = spawnSync('git', ['-C', ROOT, 'ls-files', '-s'], { encoding: 'utf8' });
+    const executable = new Set(
+      listed.stdout
+        .split('\n')
+        .filter(Boolean)
+        .filter((line) => line.split(' ')[0] === '100755')
+        .map((line) => line.split('\t')[1]),
+    );
+
+    assert.deepEqual(
+      [...executable].sort(),
+      ['scripts/githooks/commit-msg'],
+      `the executable set changed and has to be a decision: ${[...executable].join(', ')}`,
+    );
+  });
 }
 
 for (const { name, fn } of asyncTests) {
