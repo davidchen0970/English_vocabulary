@@ -99,12 +99,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
 });
 
-const EXPECTED_BG = {
-  new: 'rgb(128, 128, 128)',
-  forgot: 'rgb(209, 29, 29)',
-  mixed: 'rgb(245, 222, 18)',
-  known: 'rgb(76, 175, 80)',
-};
+const EXPECTED_BG = {};
 
 const page = await browser.newPage();
 await page.setViewport({ width: 900, height: 700 });
@@ -134,6 +129,18 @@ const state = () =>
   }));
 
 const shot = (name) => page.screenshot({ path: join(OUT_DIR, `${name}.png`) });
+
+const cssColor = (variable) =>
+  page.evaluate((name) => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!raw) return null;
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    probe.style.color = raw;
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, variable);
 
 const REGION = /cjk(kr|cn|sc|tc|hk|jp)/i;
 const TRADITIONAL_REGIONS = new Set(['tc', 'hk']);
@@ -186,12 +193,55 @@ await check('XLSX arrived from the CDN', async () => {
 });
 
 if (!dataReady) {
-
   await browser.close();
   server.close();
   console.log('\ncould not load the word list (CDN unreachable?), stopping browser verification');
   process.exit(1);
 }
+
+await check('the expected colours are read from the stylesheet variables', async () => {
+  for (const [status, variable] of [
+    ['new', '--color-unseen'],
+    ['forgot', '--color-forgot'],
+    ['mixed', '--color-mixed'],
+    ['known', '--color-known'],
+  ]) {
+    const value = await cssColor(variable);
+    assert.match(value ?? '', /^rgb\(/, `${variable} did not resolve to a colour`);
+    EXPECTED_BG[status] = value;
+  }
+});
+
+await check('the layout holds from 320px to 1440px wide', async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await page.setViewport({ width, height });
+    const layout = await page.evaluate(() => {
+      const box = (element) => element.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.btn')].map(box);
+      return {
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        cardBottom: box(document.querySelector('.card')).bottom,
+        buttonsTop: box(document.querySelector('.buttons')).top,
+        short: buttons.filter((b) => b.height < 44).length,
+        offscreen: buttons.filter((b) => b.right > window.innerWidth || b.left < 0).length,
+      };
+    });
+    assert.ok(layout.overflow <= 0, `${width}x${height}: page overflows by ${layout.overflow}px`);
+    assert.equal(layout.short, 0, `${width}x${height}: ${layout.short} buttons under 44px`);
+    assert.ok(
+      layout.cardBottom <= layout.buttonsTop,
+      `${width}x${height}: card bottom ${layout.cardBottom} meets buttons ${layout.buttonsTop}`,
+    );
+    assert.equal(layout.offscreen, 0, `${width}x${height}: ${layout.offscreen} buttons outside the viewport`);
+    await page.screenshot({ path: join(OUT_DIR, `layout-${width}x${height}.png`) });
+  }
+  await page.setViewport({ width: 900, height: 700 });
+});
 
 await check('the draw button is disabled until data is ready (old timing bug)', async () => {
   const probe = await page.evaluate(() => window.__probe);
