@@ -56,8 +56,12 @@ async function main() {
 
   ui.onDraw(() => {
     const question = reviewer.next();
-    if (question) ui.render(question);
-    else ui.showMessage(COPY.empty, Status.NONE);
+    if (!question) {
+      ui.showMessage(COPY.empty, Status.NONE);
+      return;
+    }
+    ui.render(question);
+    ui.markDrawUsed();
   });
 
   ui.onReview(() => {

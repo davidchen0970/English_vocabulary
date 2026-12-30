@@ -528,6 +528,14 @@ test('setReady drives both draw buttons; the persistence note lands on title', (
   assert.match(dom.els.draw.title, /無法保存/);
 });
 
+test('markDrawUsed renames the draw button once a card is out', () => {
+  const dom = makeFakeDom();
+  const ui = createUi(dom);
+  dom.els.draw.textContent = '隨機選一個';
+  ui.markDrawUsed();
+  assert.equal(dom.els.draw.textContent, '下一個');
+});
+
 test('a page missing a required element fails loudly instead of silently', () => {
   const dom = makeFakeDom();
   dom.getElementById = (id) => (id === 'word' ? null : dom.els[id] ?? null);

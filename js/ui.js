@@ -77,6 +77,10 @@ export function createUi(scope = document) {
       review.disabled = !ready;
     },
 
+    markDrawUsed() {
+      draw.textContent = '下一個';
+    },
+
     onDraw(handler) {
       draw.addEventListener('click', handler);
     },

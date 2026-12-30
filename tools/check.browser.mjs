@@ -122,6 +122,7 @@ const state = () =>
     translation: document.getElementById('translation')?.textContent ?? null,
     wordColor: getComputedStyle(document.querySelector('.card__word')).backgroundColor,
     drawDisabled: document.getElementById('draw')?.disabled ?? null,
+    drawLabel: document.getElementById('draw')?.textContent ?? null,
     reviewDisabled: document.getElementById('review')?.disabled ?? null,
     revealed: document.getElementById('card')?.dataset.revealed ?? null,
     expanded: document.getElementById('card')?.getAttribute('aria-expanded') ?? null,
@@ -332,6 +333,7 @@ await check('the button unlocks once loaded and reports the card count', async (
   assert.match(ready.meta ?? '', /已練習 0 \/ 8798/, `progress line wrong: ${ready.meta}`);
   assert.equal(ready.level, '', 'no level badge while showing a message');
   assert.equal(ready.reviewDisabled, false, 'review unlocks with draw');
+  assert.equal(ready.drawLabel, '隨機選一個');
   await shot('01-ready');
 });
 
@@ -342,6 +344,7 @@ await check('drawing shows a card, and an unanswered one is grey', async () => {
 
   assert.ok(drawn.word?.length > 1, `the word slot is empty: ${JSON.stringify(drawn)}`);
   assert.match(drawn.level ?? '', /^\d級$/, `level badge wrong: ${drawn.level}`);
+  assert.equal(drawn.drawLabel, '下一個');
   assert.ok(drawn.translation?.includes('('), `the definition does not look split: ${drawn.translation}`);
   assert.equal(drawn.revealed, 'false');
   assert.equal(drawn.expanded, 'false');
