@@ -246,6 +246,51 @@ test('an unreadable stored status falls back to NEW instead of painting junk', (
   assert.equal(reviewer.next().status, Status.NEW);
 });
 
+test('pool lists only forgotten and mixed cards with their status', () => {
+  const entries = [
+    { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
+    { id: '1級|b|乙', level: '1級', en: 'b', zh: '乙' },
+    { id: '1級|c|丙', level: '1級', en: 'c', zh: '丙' },
+    { id: '1級|d|丁', level: '1級', en: 'd', zh: '丁' },
+  ];
+  const progress = new Map([
+    [entries[0].id, Status.FORGOT],
+    [entries[1].id, Status.MIXED],
+    [entries[2].id, Status.KNOWN],
+  ]);
+  const reviewer = createReviewer({
+    decks: new Map([['1級', entries]]),
+    progress,
+    rnd: () => 0,
+  });
+
+  assert.deepEqual(
+    reviewer.pool().map(({ entry, status }) => [entry.id, status]),
+    [
+      [entries[0].id, Status.FORGOT],
+      [entries[1].id, Status.MIXED],
+    ],
+  );
+});
+
+test('pick selects a card by id and reports its stored status', () => {
+  const entries = [
+    { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },
+    { id: '1級|b|乙', level: '1級', en: 'b', zh: '乙' },
+  ];
+  const reviewer = createReviewer({
+    decks: new Map([['1級', entries]]),
+    progress: new Map([[entries[1].id, Status.MIXED]]),
+    rnd: () => 0,
+  });
+
+  const question = reviewer.pick(entries[1].id);
+  assert.equal(reviewer.current.id, entries[1].id);
+  assert.equal(question.status, Status.MIXED);
+  assert.equal(reviewer.pick('no such id'), null);
+  assert.equal(reviewer.current, null);
+});
+
 test('nextReview draws only cards rated forgot or mixed', () => {
   const entries = [
     { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' },

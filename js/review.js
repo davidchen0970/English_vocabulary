@@ -19,12 +19,32 @@ export function pickRandom(items, rnd = Math.random) {
 
 export function createReviewer({ decks, progress = null, rnd = Math.random }) {
   const levels = [...decks.keys()].filter((level) => (decks.get(level)?.length ?? 0) > 0);
+  const byId = new Map();
+  for (const entries of decks.values()) {
+    for (const entry of entries) byId.set(entry.id, entry);
+  }
   let current = null;
 
   function statusOf(entry) {
     if (!entry) return Status.NONE;
     const stored = progress?.get(entry.id) ?? null;
     return stored && Object.values(Status).includes(stored) ? stored : Status.NEW;
+  }
+
+  function reviewPool() {
+    const items = [];
+    for (const entries of decks.values()) {
+      for (const entry of entries) {
+        const status = statusOf(entry);
+        if (status === Status.FORGOT || status === Status.MIXED) items.push({ entry, status });
+      }
+    }
+    return items;
+  }
+
+  function asQuestion(entry) {
+    current = entry ?? null;
+    return current ? { entry: current, status: statusOf(current) } : null;
   }
 
   return {
@@ -38,21 +58,20 @@ export function createReviewer({ decks, progress = null, rnd = Math.random }) {
     next() {
       const level = pickRandom(levels, rnd);
       const entry = level ? pickRandom(decks.get(level), rnd) : null;
-      current = entry;
-      return current ? { entry: current, status: statusOf(current) } : null;
+      return asQuestion(entry);
+    },
+
+    pool() {
+      return reviewPool();
     },
 
     nextReview() {
-      const pool = [];
-      for (const entries of decks.values()) {
-        for (const entry of entries) {
-          const status = progress?.get(entry.id) ?? null;
-          if (status === Status.FORGOT || status === Status.MIXED) pool.push(entry);
-        }
-      }
-      const entry = pickRandom(pool, rnd);
-      current = entry;
-      return current ? { entry: current, status: statusOf(current) } : null;
+      const picked = pickRandom(reviewPool(), rnd);
+      return asQuestion(picked ? picked.entry : null);
+    },
+
+    pick(id) {
+      return asQuestion(byId.get(id) ?? null);
     },
 
     rate(status) {
