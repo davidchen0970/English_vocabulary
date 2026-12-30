@@ -176,21 +176,49 @@ const isLargeText = (size, weight) => {
 const measureContrast = async (label) => {
   const problems = [];
   const pairs = await page.evaluate(() => {
-    const snapshot = (el) => {
-      const s = getComputedStyle(el);
+    const effectiveBackground = (element) => {
+      let node = element;
+      while (node) {
+        const value = getComputedStyle(node).backgroundColor;
+        const parts = value.match(/[\d.]+/g)?.map(Number) ?? [];
+        if (parts.length < 4 || parts[3] > 0) return value;
+        node = node.parentElement;
+      }
+      return getComputedStyle(document.documentElement).backgroundColor;
+    };
+    const visible = (element) =>
+      element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
+    const snapshot = (element) => {
+      const style = getComputedStyle(element);
       return {
-        name: el.id || el.className,
-        color: s.color,
-        background: s.backgroundColor,
-        size: s.fontSize,
-        weight: s.fontWeight,
+        name: element.id ? `#${element.id}` : element.className || element.tagName,
+        color: style.color,
+        background: effectiveBackground(element),
+        size: style.fontSize,
+        weight: style.fontWeight,
       };
     };
-    return [
-      ...[...document.querySelectorAll('.btn:not(:disabled)')].map(snapshot),
-      snapshot(document.querySelector('.card__word')),
-      snapshot(document.querySelector('.card__translation')),
+    const selectors = [
+      '.btn:not(:disabled)',
+      '.ghost-btn:not(:disabled)',
+      '.select-control:not(:disabled)',
+      '.card__word',
+      '.card__translation',
+      '.card__level',
+      '.meta',
+      '.level-picker',
+      '#review-title',
+      '#review-count',
+      '.review-filter label',
+      '.review-item',
+      '.review-item__status',
+      '.review-dialog__empty',
+      '#progress-title',
+      '.progress-count',
+      '.progress-status',
     ];
+    const elements = selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
+    return [...new Set(elements)].filter(visible).map(snapshot);
   });
   for (const p of pairs) {
     const ratio = contrastRatio(p.color, p.background);
@@ -282,7 +310,9 @@ await check('the layout holds from 320px to 1440px wide', async () => {
     await page.setViewport({ width, height });
     const layout = await page.evaluate(() => {
       const box = (element) => element.getBoundingClientRect();
-      const buttons = [...document.querySelectorAll('.btn')].map(box);
+      const buttons = [...document.querySelectorAll('.btn, .ghost-btn, .select-control')]
+        .map(box)
+        .filter((b) => b.width > 0 && b.height > 0);
       return {
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         cardBottom: box(document.querySelector('.card')).bottom,
@@ -404,7 +434,7 @@ await check('Chinese text is drawn by a Traditional face, not Japanese (Linux on
     console.log('       skipped: fontconfig substitution is a Linux behaviour');
     return;
   }
-  for (const selector of ['h1', '.btn--forgot', '#translation']) {
+  const assertTraditional = async (selector) => {
     const faces = await drawnFaces(selector);
     assert.ok(
       faces.some(isTraditional),
@@ -414,7 +444,20 @@ await check('Chinese text is drawn by a Traditional face, not Japanese (Linux on
       !faces.some(isForeign),
       `${selector} is drawn by a jp/kr/sc face: ${faces.join(', ')}`,
     );
+  };
+  for (const selector of ['h1', '.btn--forgot', '#translation', '#meta', '.ghost-btn']) {
+    await assertTraditional(selector);
   }
+  await page.click('#review-open');
+  for (const selector of ['#review-title', '.review-dialog__empty']) {
+    await assertTraditional(selector);
+  }
+  await page.click('#review-close');
+  await page.click('#progress-open');
+  for (const selector of ['#progress-title', '.progress-count']) {
+    await assertTraditional(selector);
+  }
+  await page.click('#progress-close');
 });
 
 await check('the three rating buttons really change the colour (they used to be dead)', async () => {
@@ -533,6 +576,7 @@ await check('the review list shows the pool and picking a row opens that card', 
   assert.equal(listed.count, '共 1 個');
   assert.equal(listed.filterHidden, false);
   assert.deepEqual(listed.levels, ['', card.level]);
+  assert.deepEqual(await measureContrast('review-list'), []);
   await page.select('#review-level', card.level);
   assert.equal(await page.evaluate(() => document.querySelectorAll('.review-item').length), 1);
 
@@ -599,6 +643,7 @@ await check('progress can be exported, cleared after confirmation, and imported'
   }));
   assert.equal(opened.open, true);
   assert.match(opened.count, /^已練習 \d+ \/ 8798 個單字$/);
+  assert.deepEqual(await measureContrast('progress-dialog'), []);
 
   await page.click('#progress-export');
   const exported = await page.evaluate(async () => ({
@@ -674,6 +719,16 @@ await check('progress can be exported, cleared after confirmation, and imported'
 
   await page.click('#progress-close');
   assert.equal(await page.evaluate(() => document.getElementById('progress-dialog').open), false);
+
+  await page.click('#review-open');
+  const forgotTag = await page.evaluate(() => ({
+    rows: document.querySelectorAll('.review-item').length,
+    text: document.querySelector('.review-item__status[data-status="forgot"]')?.textContent ?? null,
+  }));
+  assert.ok(forgotTag.rows > 0, 'the imported forgotten card should be listed');
+  assert.equal(forgotTag.text, '忘記了');
+  assert.deepEqual(await measureContrast('review-list-forgot'), []);
+  await page.click('#review-close');
 });
 
 await check('review prefers forgotten cards and the button shows the pool size', async () => {
@@ -766,8 +821,16 @@ await check('the dark palette is applied and also clears contrast', async () => 
     await page.click(`[data-status="${status}"]`);
     failures.push(...(await measureContrast(`dark-${status}`)));
   }
-  assert.deepEqual(failures, []);
   await shot('05-dark-known');
+
+  await page.click('#progress-open');
+  failures.push(...(await measureContrast('dark-progress')));
+  await page.click('#progress-close');
+  await page.click('[data-status="forgot"]');
+  await page.click('#review-open');
+  failures.push(...(await measureContrast('dark-review')));
+  await page.click('#review-close');
+  assert.deepEqual(failures, []);
 });
 
 await check('no uncaught exception anywhere in the run', async () => {
