@@ -1,6 +1,12 @@
 import { createReviewer, Status } from './review.js';
 import { createReviewList } from './review-list.js';
-import { createProgressStore, fetchDecks, removeLegacyRecords } from './store.js';
+import { createProgressTools } from './progress-tools.js';
+import {
+  createProgressStore,
+  fetchDecks,
+  parseProgressFile,
+  removeLegacyRecords,
+} from './store.js';
 import { createUi } from './ui.js';
 
 const COPY = Object.freeze({
@@ -14,6 +20,7 @@ const COPY = Object.freeze({
 
 const ui = createUi();
 const reviewList = createReviewList();
+const progressTools = createProgressTools();
 
 function countCards(decks) {
   return [...decks.values()].reduce((sum, entries) => sum + entries.length, 0);
@@ -22,6 +29,7 @@ function countCards(decks) {
 async function main() {
   ui.setReady(false);
   reviewList.setReady(false);
+  progressTools.setReady(false);
   let shownPercent = 0;
   ui.showMessage(COPY.loading(shownPercent), Status.NONE);
 
@@ -54,6 +62,9 @@ async function main() {
   }
 
   const reviewer = createReviewer({ decks, progress });
+  const cardIds = new Set(
+    [...decks.values()].flatMap((entries) => entries.map((entry) => entry.id)),
+  );
   const total = countCards(decks);
   ui.setPractised(progress.answered, total);
 
@@ -79,6 +90,42 @@ async function main() {
     if (question) ui.render(question);
   });
 
+  progressTools.bindOpen(() => progressTools.open(progress.answered, total));
+  progressTools.onExport(() => {
+    const payload = { version: 1, progress: progress.snapshot() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'english-vocabulary-progress.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    progressTools.setMessage(`已匯出 ${progress.answered} 筆進度`);
+  });
+  progressTools.onImport(async (file) => {
+    try {
+      const entries = parseProgressFile(await file.text());
+      const known = Object.fromEntries(
+        Object.entries(entries).filter(([id]) => cardIds.has(id)),
+      );
+      const count = progress.replaceAll(known);
+      ui.setPractised(progress.answered, total);
+      if (reviewer.current) ui.paint(reviewer.currentStatus());
+      progressTools.setCount(progress.answered);
+      progressTools.setMessage(`已匯入 ${count} 筆進度`);
+    } catch (error) {
+      console.error('vocab: could not import progress', error);
+      progressTools.setMessage('匯入失敗，請確認檔案格式');
+    }
+  });
+  progressTools.onClear(() => {
+    progress.clear();
+    ui.setPractised(progress.answered, total);
+    if (reviewer.current) ui.paint(reviewer.currentStatus());
+    progressTools.setCount(progress.answered);
+    progressTools.setMessage('進度已清除');
+  });
+
   ui.onRate((status) => {
     const applied = reviewer.rate(status);
     if (applied) {
@@ -89,6 +136,7 @@ async function main() {
 
   ui.setReady(true);
   reviewList.setReady(true);
+  progressTools.setReady(true);
   ui.showMessage(COPY.ready(total), Status.NONE);
 }
 

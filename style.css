@@ -4,6 +4,7 @@
     --color-known: #1f7a4d;
     --color-review: #1f6f8b;
     --color-draw: #9a6b0f;
+    --color-danger: #a03a2a;
     --color-unseen: gray;
     --color-background: #fbfaf6;
     --color-ink: #17181a;
@@ -43,6 +44,7 @@
         --color-disabled: #2a2f37;
         --color-disabled-ink: #9aa0a8;
         --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        --color-danger: #ff8a75;
     }
 }
 
@@ -113,6 +115,17 @@ h1 {
 .ghost-btn:focus-visible {
     outline: 3px solid var(--color-heading);
     outline-offset: 2px;
+}
+
+.ghost-btn--danger {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.ghost-btn--danger:hover:not(:disabled) {
+    background-color: var(--color-forgot);
+    border-color: var(--color-forgot);
+    color: var(--color-text-light);
 }
 
 .foot {
@@ -274,7 +287,7 @@ h1 {
     box-sizing: border-box;
 }
 
-.review-dialog {
+.sheet-dialog {
     width: min(560px, calc(100vw - 2 * var(--space-5)));
     max-height: min(70vh, 640px);
     margin: auto;
@@ -286,16 +299,16 @@ h1 {
     box-shadow: var(--card-shadow);
 }
 
-.review-dialog[open] {
+.sheet-dialog[open] {
     display: flex;
     flex-direction: column;
 }
 
-.review-dialog::backdrop {
+.sheet-dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.45);
 }
 
-.review-dialog__head {
+.sheet-dialog__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -304,14 +317,14 @@ h1 {
     border-bottom: 1px solid var(--color-disabled);
 }
 
-.review-dialog__head h2 {
+.sheet-dialog__head h2 {
     margin: 0;
     font-family: var(--font-display);
     font-size: 1.25rem;
     color: inherit;
 }
 
-.review-dialog__close {
+.sheet-dialog__close {
     min-width: var(--tap-target);
     min-height: var(--tap-target);
     border: none;
@@ -323,12 +336,12 @@ h1 {
     cursor: pointer;
 }
 
-.review-dialog__close:hover {
+.sheet-dialog__close:hover {
     background-color: var(--color-translation);
     color: var(--color-translation-ink);
 }
 
-.review-dialog__close:focus-visible {
+.sheet-dialog__close:focus-visible {
     outline: 3px solid var(--color-heading);
     outline-offset: 2px;
 }
@@ -403,9 +416,39 @@ h1 {
     background-color: var(--color-mixed);
 }
 
+.progress-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+}
+
+.progress-count {
+    margin: 0;
+    color: inherit;
+}
+
+.progress-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+.progress-status {
+    min-height: 1.4em;
+    margin: 0;
+    color: inherit;
+    font-size: 0.9rem;
+}
+
 @media (max-width: 639px) {
+    .masthead {
+        margin-bottom: var(--space-2);
+    }
+
     .card {
-        height: 58vh;
+        height: min(58vh, calc(100vh - 320px));
     }
 
     .foot {

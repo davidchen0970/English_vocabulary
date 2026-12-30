@@ -15,6 +15,7 @@
         <div class="meta-row">
             <p class="meta" id="meta"></p>
             <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
+            <button type="button" class="ghost-btn" id="progress-open" disabled>進度</button>
         </div>
     </header>
     <main>
@@ -33,13 +34,29 @@
         <button type="button" class="btn btn--draw" id="draw" disabled>隨機選一個</button>
     </div>
     <footer class="foot">點卡片或按 <kbd>Space</kbd> 看中文解釋</footer>
-    <dialog class="review-dialog" id="review-dialog" aria-labelledby="review-title">
-        <div class="review-dialog__head">
+    <dialog class="sheet-dialog" id="review-dialog" aria-labelledby="review-title">
+        <div class="sheet-dialog__head">
             <h2 id="review-title">複習清單</h2>
-            <button type="button" class="review-dialog__close" id="review-close" aria-label="關閉">×</button>
+            <button type="button" class="sheet-dialog__close" id="review-close" aria-label="關閉">×</button>
         </div>
         <p class="review-dialog__empty" id="review-empty" hidden>目前沒有需要複習的單字</p>
         <ul class="review-list" id="review-list"></ul>
+    </dialog>
+    <dialog class="sheet-dialog" id="progress-dialog" aria-labelledby="progress-title">
+        <div class="sheet-dialog__head">
+            <h2 id="progress-title">進度</h2>
+            <button type="button" class="sheet-dialog__close" id="progress-close" aria-label="關閉">×</button>
+        </div>
+        <div class="progress-body">
+            <p class="progress-count" id="progress-count"></p>
+            <div class="progress-actions">
+                <button type="button" class="ghost-btn" id="progress-export">匯出進度</button>
+                <button type="button" class="ghost-btn" id="progress-import">匯入進度</button>
+                <input type="file" id="progress-file" accept="application/json,.json" hidden>
+                <button type="button" class="ghost-btn ghost-btn--danger" id="progress-clear">清除進度</button>
+            </div>
+            <p class="progress-status" id="progress-status" role="status" aria-live="polite"></p>
+        </div>
     </dialog>
     <script type="module" src="./js/main.js"></script>
 </body>

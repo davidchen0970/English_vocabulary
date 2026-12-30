@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 
@@ -529,6 +529,120 @@ await check('the review list shows the pool and picking a row opens that card', 
 
   await page.click('#review-close');
   assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);
+});
+
+await check('progress can be exported, cleared after confirmation, and imported', async () => {
+  await page.click('#draw');
+  const card = await state();
+  const cardId = `${card.level}|${card.word}|${card.translation}`;
+  await page.click('[data-status="forgot"]');
+  await page.waitForFunction(
+    (id) => {
+      try {
+        return JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}')[id] === 'forgot';
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 5000 },
+    cardId,
+  );
+
+  await page.evaluate(() => {
+    window.__exported = null;
+    window.__downloadName = null;
+    URL.createObjectURL = (blob) => {
+      window.__exported = blob;
+      return 'blob:exported';
+    };
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function click() {
+      window.__downloadName = this.download;
+    };
+  });
+
+  await page.click('#progress-open');
+  const opened = await page.evaluate(() => ({
+    open: document.getElementById('progress-dialog').open,
+    count: document.getElementById('progress-count').textContent,
+  }));
+  assert.equal(opened.open, true);
+  assert.match(opened.count, /^已練習 \d+ \/ 8798 個單字$/);
+
+  await page.click('#progress-export');
+  const exported = await page.evaluate(async () => ({
+    name: window.__downloadName,
+    type: window.__exported?.type ?? null,
+    body: window.__exported ? await window.__exported.text() : null,
+    message: document.getElementById('progress-status').textContent,
+  }));
+  assert.equal(exported.name, 'english-vocabulary-progress.json');
+  assert.equal(exported.type, 'application/json');
+  assert.match(exported.message, /^已匯出 \d+ 筆進度$/);
+  const parsed = JSON.parse(exported.body);
+  assert.equal(parsed.progress[cardId], 'forgot', 'the exported file must carry the saved rating');
+  const expectedCount = Object.keys(parsed.progress).length;
+
+  await page.click('#progress-clear');
+  const armed = await page.evaluate(() => ({
+    label: document.getElementById('progress-clear').textContent,
+    meta: document.getElementById('meta').textContent,
+  }));
+  assert.equal(armed.label, '再按一次確認清除');
+  assert.match(armed.meta, new RegExp(`已練習 ${expectedCount} / 8798`), 'the first click must not clear');
+
+  await page.click('#progress-clear');
+  const cleared = await page.evaluate(() => ({
+    label: document.getElementById('progress-clear').textContent,
+    message: document.getElementById('progress-status').textContent,
+    meta: document.getElementById('meta').textContent,
+    count: document.getElementById('progress-count').textContent,
+  }));
+  assert.equal(cleared.label, '清除進度');
+  assert.equal(cleared.message, '進度已清除');
+  assert.equal(cleared.meta, '已練習 0 / 8798');
+  assert.equal(cleared.count, '已練習 0 / 8798 個單字');
+  await page.waitForFunction(
+    () => {
+      try {
+        return Object.keys(JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}')).length === 0;
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 5000 },
+  );
+
+  const importPath = join(OUT_DIR, 'progress-import.json');
+  await writeFile(importPath, exported.body);
+  const fileInput = await page.$('#progress-file');
+  await fileInput.uploadFile(importPath);
+  await page.waitForFunction(
+    () => document.getElementById('progress-status').textContent.startsWith('已匯入'),
+    { timeout: 5000 },
+  );
+  const imported = await page.evaluate(() => ({
+    message: document.getElementById('progress-status').textContent,
+    meta: document.getElementById('meta').textContent,
+    count: document.getElementById('progress-count').textContent,
+  }));
+  assert.equal(imported.message, `已匯入 ${expectedCount} 筆進度`);
+  assert.equal(imported.meta, `已練習 ${expectedCount} / 8798`);
+  assert.equal(imported.count, `已練習 ${expectedCount} / 8798 個單字`);
+  await page.waitForFunction(
+    (count) => {
+      try {
+        return Object.keys(JSON.parse(localStorage.getItem('eng-vocab.progress.v1') ?? '{}')).length === count;
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 5000 },
+    expectedCount,
+  );
+
+  await page.click('#progress-close');
+  assert.equal(await page.evaluate(() => document.getElementById('progress-dialog').open), false);
 });
 
 await check('drawing the next card hides the definition again', async () => {

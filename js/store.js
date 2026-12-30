@@ -162,7 +162,43 @@ export function createProgressStore(storage = globalThis.localStorage) {
     get answered() {
       return records.size;
     },
+
+    snapshot() {
+      return Object.fromEntries(records);
+    },
+
+    replaceAll(source) {
+      records.clear();
+      for (const [id, status] of Object.entries(source ?? {})) {
+        if (Object.values(Status).includes(status)) records.set(id, status);
+      }
+      scheduleFlush();
+      return records.size;
+    },
+
+    clear() {
+      records.clear();
+      scheduleFlush();
+      return records.size;
+    },
   };
+}
+
+export function parseProgressFile(text) {
+  const parsed = JSON.parse(text);
+  const source =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'progress' in parsed
+      ? parsed.progress
+      : parsed;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new Error('progress file does not hold an object of records');
+  }
+  const allowed = Object.values(Status);
+  const entries = {};
+  for (const [id, status] of Object.entries(source)) {
+    if (allowed.includes(status)) entries[id] = status;
+  }
+  return entries;
 }
 
 export function removeLegacyRecords(storage = globalThis.localStorage) {

@@ -8,12 +8,14 @@ import { tmpdir } from 'node:os';
 
 import { Status, RATINGS, pickRandom, createReviewer } from '../js/review.js';
 import { createReviewList } from '../js/review-list.js';
+import { createProgressTools } from '../js/progress-tools.js';
 import { createUi } from '../js/ui.js';
 import {
   parseCell,
   parseWorkbook,
   fetchDecks,
   createProgressStore,
+  parseProgressFile,
   removeLegacyRecords,
   LEGACY_KEYS,
 } from '../js/store.js';
@@ -414,6 +416,15 @@ function makeFakeDom() {
     'review-list': fakeElement('review-list'),
     'review-empty': fakeElement('review-empty'),
     'review-close': fakeElement('review-close'),
+    'progress-open': fakeElement('progress-open'),
+    'progress-dialog': fakeElement('progress-dialog'),
+    'progress-close': fakeElement('progress-close'),
+    'progress-export': fakeElement('progress-export'),
+    'progress-import': fakeElement('progress-import'),
+    'progress-file': fakeElement('progress-file'),
+    'progress-clear': fakeElement('progress-clear'),
+    'progress-count': fakeElement('progress-count'),
+    'progress-status': fakeElement('progress-status'),
   };
   const ratings = ['forgot', 'mixed', 'known'].map((status) => {
     const element = fakeElement(`rate-${status}`);
@@ -677,6 +688,69 @@ test('the review list opens from its button and respects setReady', () => {
   assert.equal(opened, 1);
 });
 
+test('the progress dialog exports, imports, and arms clear before wiping', () => {
+  const dom = makeFakeDom();
+  const tools = createProgressTools(dom);
+  const calls = [];
+  tools.onExport(() => calls.push('export'));
+  tools.onImport((file) => calls.push(`import:${file.name}`));
+  tools.onClear(() => calls.push('clear'));
+
+  tools.open(3, 8798);
+  assert.equal(dom.els['progress-dialog'].open, true);
+  assert.equal(dom.els['progress-count'].textContent, '已練習 3 / 8798 個單字');
+  assert.equal(dom.els['progress-clear'].textContent, '清除進度');
+
+  dom.els['progress-export'].click();
+  dom.els['progress-import'].click();
+  dom.els['progress-file'].files = [{ name: 'backup.json', text: async () => '{}' }];
+  dom.els['progress-file']._listeners.change[0]({ target: dom.els['progress-file'] });
+
+  dom.els['progress-clear'].click();
+  assert.equal(dom.els['progress-clear'].textContent, '再按一次確認清除');
+  assert.deepEqual(calls, ['export', 'import:backup.json'], 'first clear click must not wipe');
+
+  dom.els['progress-clear'].click();
+  assert.deepEqual(calls, ['export', 'import:backup.json', 'clear']);
+  assert.equal(dom.els['progress-clear'].textContent, '清除進度');
+
+  dom.els['progress-clear'].click();
+  dom.els['progress-close'].click();
+  assert.equal(dom.els['progress-dialog'].open, false);
+  tools.open(0);
+  assert.equal(dom.els['progress-clear'].textContent, '清除進度', 'closing must disarm clear');
+});
+
+test('parseProgressFile accepts wrapped and plain maps, drops bad records', () => {
+  assert.deepEqual(
+    parseProgressFile(JSON.stringify({ version: 1, progress: { '1級|a|甲': 'forgot' } })),
+    { '1級|a|甲': 'forgot' },
+  );
+  assert.deepEqual(
+    parseProgressFile(JSON.stringify({ '1級|b|乙': 'mixed', bad: 'NEW', worse: 3 })),
+    { '1級|b|乙': 'mixed' },
+  );
+  assert.throws(() => parseProgressFile('[]'), /object of records/);
+  assert.throws(() => parseProgressFile('null'), /object of records/);
+  assert.throws(() => parseProgressFile('{oops'), SyntaxError);
+});
+
+test('the progress store replaces and clears all records at once', () => {
+  const store = createProgressStore(new FakeStorage());
+  store.set('1級|a|甲', Status.FORGOT);
+
+  assert.deepEqual(store.snapshot(), { '1級|a|甲': 'forgot' });
+  const count = store.replaceAll({ '1級|b|乙': Status.KNOWN, junk: 'NEW' });
+  assert.equal(count, 1);
+  assert.equal(store.get('1級|a|甲'), null);
+  assert.equal(store.get('1級|b|乙'), Status.KNOWN);
+  assert.equal(store.answered, 1);
+
+  store.clear();
+  assert.equal(store.answered, 0);
+  assert.deepEqual(store.snapshot(), {});
+});
+
 test('a page missing a required element fails loudly instead of silently', () => {
   const dom = makeFakeDom();
   dom.getElementById = (id) => (id === 'word' ? null : dom.els[id] ?? null);
@@ -847,7 +921,15 @@ asyncTest('fetchDecks streams the download and reports progress', async () => {
 
 const html = read('index.html');
 const css = read('style.css');
-const jsSources = ['js/dom.js', 'js/review.js', 'js/review-list.js', 'js/store.js', 'js/ui.js', 'js/main.js'];
+const jsSources = [
+  'js/dom.js',
+  'js/review.js',
+  'js/review-list.js',
+  'js/progress-tools.js',
+  'js/store.js',
+  'js/ui.js',
+  'js/main.js',
+];
 const jsAll = jsSources.map(read).join('\n');
 
 const jsCode = jsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
