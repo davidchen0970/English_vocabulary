@@ -486,6 +486,51 @@ await check('review draws forgotten cards and empties once they are known', asyn
   assert.match(empty.meta ?? '', /已練習 1 \/ 8798/, `progress line wrong: ${empty.meta}`);
 });
 
+await check('the review list shows the pool and picking a row opens that card', async () => {
+  await page.click('#draw');
+  const card = await state();
+  await page.click('[data-status="mixed"]');
+
+  await page.click('#review-open');
+  const listed = await page.evaluate(() => {
+    const dialog = document.getElementById('review-dialog');
+    const row = document.querySelector('.review-item');
+    return {
+      open: dialog.open,
+      words: [...document.querySelectorAll('.review-item__word')].map((el) => el.textContent),
+      tags: [...document.querySelectorAll('.review-item__status')].map((el) => el.textContent),
+      firstLevel: row?.querySelector('.review-item__level')?.textContent ?? null,
+      emptyHidden: document.getElementById('review-empty').hidden,
+    };
+  });
+  assert.equal(listed.open, true);
+  assert.deepEqual(listed.words, [card.word]);
+  assert.deepEqual(listed.tags, ['還可以']);
+  assert.equal(listed.firstLevel, card.level);
+  assert.equal(listed.emptyHidden, true);
+
+  await page.click('.review-item');
+  const picked = await state();
+  const stillOpen = await page.evaluate(() => document.getElementById('review-dialog').open);
+  assert.equal(stillOpen, false);
+  assert.equal(picked.word, card.word);
+  assert.equal(picked.status, 'mixed');
+
+  await page.click('[data-status="known"]');
+  await page.click('#review-open');
+  const empty = await page.evaluate(() => ({
+    open: document.getElementById('review-dialog').open,
+    rows: document.querySelectorAll('.review-item').length,
+    emptyHidden: document.getElementById('review-empty').hidden,
+  }));
+  assert.equal(empty.open, true);
+  assert.equal(empty.rows, 0);
+  assert.equal(empty.emptyHidden, false);
+
+  await page.click('#review-close');
+  assert.equal(await page.evaluate(() => document.getElementById('review-dialog').open), false);
+});
+
 await check('drawing the next card hides the definition again', async () => {
   await page.click('#draw');
   const first = await state();

@@ -79,6 +79,42 @@ h1 {
     font-size: 0.95rem;
 }
 
+.meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.ghost-btn {
+    min-height: var(--tap-target);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-ink);
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--color-ink);
+    font-family: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.ghost-btn:hover:not(:disabled) {
+    background-color: var(--color-ink);
+    color: var(--color-background);
+}
+
+.ghost-btn:disabled {
+    border-color: var(--color-disabled);
+    color: var(--color-disabled-ink);
+    cursor: default;
+}
+
+.ghost-btn:focus-visible {
+    outline: 3px solid var(--color-heading);
+    outline-offset: 2px;
+}
+
 .foot {
     margin-top: var(--space-4);
     color: var(--color-ink);
@@ -236,6 +272,135 @@ h1 {
     max-width: var(--content-max);
     margin: 0 auto;
     box-sizing: border-box;
+}
+
+.review-dialog {
+    width: min(560px, calc(100vw - 2 * var(--space-5)));
+    max-height: min(70vh, 640px);
+    margin: auto;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--color-surface);
+    color: var(--color-surface-ink);
+    box-shadow: var(--card-shadow);
+}
+
+.review-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.review-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.review-dialog__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-5);
+    border-bottom: 1px solid var(--color-disabled);
+}
+
+.review-dialog__head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: inherit;
+}
+
+.review-dialog__close {
+    min-width: var(--tap-target);
+    min-height: var(--tap-target);
+    border: none;
+    border-radius: 8px;
+    background-color: transparent;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.review-dialog__close:hover {
+    background-color: var(--color-translation);
+    color: var(--color-translation-ink);
+}
+
+.review-dialog__close:focus-visible {
+    outline: 3px solid var(--color-heading);
+    outline-offset: 2px;
+}
+
+.review-dialog__empty {
+    margin: 0;
+    padding: var(--space-5);
+    text-align: center;
+}
+
+.review-list {
+    flex: 1;
+    min-height: 0;
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2);
+    overflow-y: auto;
+}
+
+.review-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-3);
+    border: none;
+    border-radius: 8px;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.review-item:hover {
+    background-color: var(--color-translation);
+    color: var(--color-translation-ink);
+}
+
+.review-item:focus-visible {
+    outline: 3px solid var(--color-heading);
+    outline-offset: -3px;
+}
+
+.review-item__level {
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 0 var(--space-2);
+    font-size: 0.75rem;
+}
+
+.review-item__word {
+    font-weight: 700;
+}
+
+.review-item__zh {
+    font-size: 0.9em;
+}
+
+.review-item__status {
+    margin-left: auto;
+    border-radius: 999px;
+    padding: 2px var(--space-2);
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    background-color: var(--color-forgot);
+}
+
+.review-item__status[data-status="mixed"] {
+    color: var(--color-text-dark);
+    background-color: var(--color-mixed);
 }
 
 @media (max-width: 639px) {

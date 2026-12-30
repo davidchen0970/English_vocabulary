@@ -1,4 +1,5 @@
 import { createReviewer, Status } from './review.js';
+import { createReviewList } from './review-list.js';
 import { createProgressStore, fetchDecks, removeLegacyRecords } from './store.js';
 import { createUi } from './ui.js';
 
@@ -12,6 +13,7 @@ const COPY = Object.freeze({
 });
 
 const ui = createUi();
+const reviewList = createReviewList();
 
 function countCards(decks) {
   return [...decks.values()].reduce((sum, entries) => sum + entries.length, 0);
@@ -19,6 +21,7 @@ function countCards(decks) {
 
 async function main() {
   ui.setReady(false);
+  reviewList.setReady(false);
   let shownPercent = 0;
   ui.showMessage(COPY.loading(shownPercent), Status.NONE);
 
@@ -70,6 +73,12 @@ async function main() {
     else ui.showMessage(COPY.noReview, Status.NONE);
   });
 
+  reviewList.bindOpen(() => reviewList.open(reviewer.pool()));
+  reviewList.onSelect((id) => {
+    const question = reviewer.pick(id);
+    if (question) ui.render(question);
+  });
+
   ui.onRate((status) => {
     const applied = reviewer.rate(status);
     if (applied) {
@@ -79,6 +88,7 @@ async function main() {
   });
 
   ui.setReady(true);
+  reviewList.setReady(true);
   ui.showMessage(COPY.ready(total), Status.NONE);
 }
 

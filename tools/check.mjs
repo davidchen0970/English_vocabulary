@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { Status, RATINGS, pickRandom, createReviewer } from '../js/review.js';
+import { createReviewList } from '../js/review-list.js';
 import { createUi } from '../js/ui.js';
 import {
   parseCell,
@@ -356,6 +357,9 @@ function fakeElement(id) {
     textContent: '',
     title: '',
     disabled: false,
+    hidden: false,
+    open: false,
+    children: [],
     _listeners: {},
     addEventListener(type, handler) {
       (this._listeners[type] ??= []).push(handler);
@@ -365,6 +369,18 @@ function fakeElement(id) {
     },
     getAttribute(name) {
       return this.attributes[name] ?? null;
+    },
+    append(...nodes) {
+      this.children.push(...nodes);
+    },
+    replaceChildren(...nodes) {
+      this.children = [...nodes];
+    },
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
     },
     click() {
       (this._listeners.click ?? []).forEach((handler) => handler({ target: this }));
@@ -393,6 +409,11 @@ function makeFakeDom() {
     review: fakeElement('review'),
     level: fakeElement('level'),
     meta: fakeElement('meta'),
+    'review-open': fakeElement('review-open'),
+    'review-dialog': fakeElement('review-dialog'),
+    'review-list': fakeElement('review-list'),
+    'review-empty': fakeElement('review-empty'),
+    'review-close': fakeElement('review-close'),
   };
   const ratings = ['forgot', 'mixed', 'known'].map((status) => {
     const element = fakeElement(`rate-${status}`);
@@ -403,6 +424,7 @@ function makeFakeDom() {
     els,
     ratings,
     getElementById: (id) => els[id] ?? null,
+    createElement: (tag) => fakeElement(tag),
     querySelectorAll: (selector) => (selector === '[data-status]' ? ratings : []),
   };
 }
@@ -581,6 +603,80 @@ test('markDrawUsed renames the draw button once a card is out', () => {
   assert.equal(dom.els.draw.textContent, '下一個');
 });
 
+test('the review list renders pooled cards with level, word and status', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.open([
+    { entry: { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }, status: Status.FORGOT },
+    { entry: { id: '2級|b|乙', level: '2級', en: 'b', zh: '乙' }, status: Status.MIXED },
+  ]);
+
+  const dialog = dom.els['review-dialog'];
+  assert.equal(dialog.open, true);
+  assert.equal(dom.els['review-empty'].hidden, true);
+  const rows = dom.els['review-list'].children.map((item) => item.children[0]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].className, 'review-item');
+  assert.deepEqual(
+    rows[0].children.map((span) => [span.className, span.dataset.status ?? null, span.textContent]),
+    [
+      ['review-item__level', null, '1級'],
+      ['review-item__word', null, 'a'],
+      ['review-item__zh', null, '甲'],
+      ['review-item__status', 'forgot', '忘記了'],
+    ],
+  );
+  assert.equal(rows[1].children[3].textContent, '還可以');
+});
+
+test('the review list shows its empty message and closes from its button', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.open([]);
+
+  assert.equal(dom.els['review-empty'].hidden, false);
+  assert.equal(dom.els['review-list'].children.length, 0);
+  dom.els['review-close'].click();
+  assert.equal(dom.els['review-dialog'].open, false);
+});
+
+test('clicking a review item reports its id and closes the dialog', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  const seen = [];
+  list.onSelect((id) => seen.push(id));
+  list.open([{ entry: { id: '1級|a|甲', level: '1級', en: 'a', zh: '甲' }, status: Status.FORGOT }]);
+
+  dom.els['review-list'].children[0].children[0].click();
+  assert.deepEqual(seen, ['1級|a|甲']);
+  assert.equal(dom.els['review-dialog'].open, false);
+});
+
+test('a click on the dialog backdrop closes it', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  list.open([]);
+  const dialog = dom.els['review-dialog'];
+  assert.equal(dialog.open, true);
+  dialog.click();
+  assert.equal(dialog.open, false);
+});
+
+test('the review list opens from its button and respects setReady', () => {
+  const dom = makeFakeDom();
+  const list = createReviewList(dom);
+  let opened = 0;
+  list.bindOpen(() => {
+    opened += 1;
+  });
+  list.setReady(false);
+  assert.equal(dom.els['review-open'].disabled, true);
+  list.setReady(true);
+  assert.equal(dom.els['review-open'].disabled, false);
+  dom.els['review-open'].click();
+  assert.equal(opened, 1);
+});
+
 test('a page missing a required element fails loudly instead of silently', () => {
   const dom = makeFakeDom();
   dom.getElementById = (id) => (id === 'word' ? null : dom.els[id] ?? null);
@@ -751,7 +847,7 @@ asyncTest('fetchDecks streams the download and reports progress', async () => {
 
 const html = read('index.html');
 const css = read('style.css');
-const jsSources = ['js/review.js', 'js/store.js', 'js/ui.js', 'js/main.js'];
+const jsSources = ['js/dom.js', 'js/review.js', 'js/review-list.js', 'js/store.js', 'js/ui.js', 'js/main.js'];
 const jsAll = jsSources.map(read).join('\n');
 
 const jsCode = jsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -775,6 +871,10 @@ test('every id the JS looks up exists in the HTML', () => {
   [...jsAll.matchAll(/getElementById\('([^']+)'\)/g)]
     .map((m) => m[1])
     .forEach((id) => assert.ok(htmlIds.has(id), `JS reads #${id}, which index.html does not have`));
+
+  [...jsAll.matchAll(/requireElement\(scope, '([^']+)'\)/g)]
+    .map((m) => m[1])
+    .forEach((id) => assert.ok(htmlIds.has(id), `requireElement wants #${id}, which index.html does not have`));
 });
 
 test('every data-status in the HTML is a status the code knows', () => {

@@ -12,7 +12,10 @@
 <body>
     <header class="masthead">
         <h1>英文單字小幫手</h1>
-        <p class="meta" id="meta"></p>
+        <div class="meta-row">
+            <p class="meta" id="meta"></p>
+            <button type="button" class="ghost-btn" id="review-open" disabled>複習清單</button>
+        </div>
     </header>
     <main>
         <div class="card" id="card" data-status="none" data-revealed="false" tabindex="0" role="button" aria-expanded="false" aria-controls="translation">
@@ -30,6 +33,14 @@
         <button type="button" class="btn btn--draw" id="draw" disabled>隨機選一個</button>
     </div>
     <footer class="foot">點卡片或按 <kbd>Space</kbd> 看中文解釋</footer>
+    <dialog class="review-dialog" id="review-dialog" aria-labelledby="review-title">
+        <div class="review-dialog__head">
+            <h2 id="review-title">複習清單</h2>
+            <button type="button" class="review-dialog__close" id="review-close" aria-label="關閉">×</button>
+        </div>
+        <p class="review-dialog__empty" id="review-empty" hidden>目前沒有需要複習的單字</p>
+        <ul class="review-list" id="review-list"></ul>
+    </dialog>
     <script type="module" src="./js/main.js"></script>
 </body>
 
