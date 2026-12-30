@@ -16,7 +16,9 @@
     --color-translation-ink: #000000;
     --color-disabled: #d4d4d4;
     --color-disabled-ink: #333333;
-    --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    --font-sans: Arial, "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    --font-display: "Noto Serif CJK TC", "Noto Serif TC", Georgia, serif;
     --tap-target: 44px;
     --space-1: 4px;
     --space-2: 8px;
@@ -39,7 +41,7 @@
         --color-translation-ink: #e2e5ea;
         --color-disabled: #2a2f37;
         --color-disabled-ink: #9aa0a8;
-        --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     }
 }
 
@@ -48,7 +50,7 @@ html {
 }
 
 body {
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
     box-sizing: border-box;
     margin: 0 auto;
     padding: var(--space-5);
@@ -58,21 +60,42 @@ body {
     color: var(--color-ink);
 }
 
-h1 {
-    color: var(--color-heading);
+.masthead {
     margin: 0 0 var(--space-4);
 }
 
+h1 {
+    color: var(--color-heading);
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    letter-spacing: 0.06em;
+    margin: 0 0 var(--space-2);
+}
+
 .meta {
-    margin: 0 0 var(--space-4);
+    margin: 0;
     color: var(--color-ink);
     font-size: 0.95rem;
+}
+
+.foot {
+    margin-top: var(--space-4);
+    color: var(--color-ink);
+    font-size: 0.85rem;
+}
+
+.foot kbd {
+    border: 1px solid var(--color-ink);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: inherit;
+    font-size: 0.8rem;
 }
 
 .btn {
     padding: 10px var(--space-5);
     border: none;
-    border-radius: 4px;
+    border-radius: 8px;
     margin-top: 10px;
     cursor: pointer;
     color: var(--color-text-light);
@@ -154,7 +177,7 @@ h1 {
     background-color: var(--color-surface);
     color: var(--color-card-ink);
     padding: var(--space-5) var(--space-5) 0;
-    border-radius: 4px 4px 0 0;
+    border-radius: 10px 10px 0 0;
     box-shadow: var(--card-shadow);
     font-size: clamp(28px, 4.5vh, 40px);
     height: 40%;
@@ -171,7 +194,7 @@ h1 {
     background-color: var(--color-translation);
     color: var(--color-translation-ink);
     padding: var(--space-5);
-    border-radius: 0 0 4px 4px;
+    border-radius: 0 0 10px 10px;
     box-shadow: var(--card-shadow);
     font-size: clamp(18px, 3.2vh, 28px);
 }
@@ -215,6 +238,10 @@ h1 {
         height: 58vh;
     }
 
+    .foot {
+        display: none;
+    }
+
     .buttons {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         padding: 0 var(--space-3);
@@ -228,6 +255,12 @@ h1 {
 
     .btn--draw {
         grid-column: 1 / -1;
+    }
+}
+
+@media (max-height: 760px) {
+    .foot {
+        display: none;
     }
 }
 
